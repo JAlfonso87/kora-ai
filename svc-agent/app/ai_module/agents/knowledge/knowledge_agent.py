@@ -1,0 +1,112 @@
+import json
+
+from langchain_core.messages import ToolMessage
+
+from app.ai_module.agents.knowledge.models import (
+    KnowledgeAgentResult
+)
+from app.ai_module.agents.knowledge.preloader import (
+    KnowledgeModelPreloader
+)
+from app.toolbox_module.tool_handler import handle_tool_call
+
+class KnowledgeAgent:
+    def __init__(self):
+        self.model = KnowledgeModelPreloader().chain
+
+    def generate_response(self, query: str) -> KnowledgeAgentResult:
+        query = query.strip()
+
+        if not query:
+            return KnowledgeAgentResult(
+                status="error",
+                query=query,
+                answer="Knowledge query cannot be empty.",
+            )
+
+        tool_messages = []
+
+        try:
+            response = self.model.invoke(
+                {
+                    "query": query,
+                    "tool_messages": tool_messages,
+                }
+            )
+
+            if not response.tool_calls:
+                return KnowledgeAgentResult(
+                    status="success",
+                    query=query,
+                    answer=response.content or "",
+                )
+
+            tool_messages.append(response)
+
+            rag_result = None
+
+            for tool_call in response.tool_calls:
+                if tool_call["name"] != "rag_query":
+                    continue
+
+                rag_result = handle_tool_call(
+                    tool_call=tool_call,
+                    context=None,
+                )
+
+                tool_messages.append(
+                    ToolMessage(
+                        content=json.dumps(
+                            rag_result,
+                            ensure_ascii=False,
+                        ),
+                        tool_call_id=tool_call["id"],
+                    )
+                )
+
+            if rag_result is None:
+                return KnowledgeAgentResult(
+                    status="error",
+                    query=query,
+                    answer="The knowledge retrieval tool was not executed.",
+                )
+
+            results = rag_result.get(
+                "results",
+                [],
+            )
+
+            sources = rag_result.get(
+                "sources",
+                [],
+            )
+
+            if not results:
+                return KnowledgeAgentResult(
+                    status="no_information",
+                    query=query,
+                    answer=None,
+                    sources=[],
+                )
+
+            final_response = self.model.invoke(
+                {
+                    "query": query,
+                    "tool_messages": tool_messages,
+                }
+            )
+
+            return KnowledgeAgentResult(
+                status="success",
+                query=query,
+                answer=final_response.content or "",
+                sources=sources
+            )
+
+        except Exception:
+            return KnowledgeAgentResult(
+                status="error",
+                query=query,
+                answer=None,
+                sources=[],
+            )
