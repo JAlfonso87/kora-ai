@@ -1,4 +1,5 @@
 import json
+import logging
 
 from langchain_core.messages import ToolMessage
 
@@ -10,6 +11,8 @@ from app.ai_module.agents.knowledge.preloader import (
 )
 from app.toolbox_module.tool_handler import handle_tool_call
 
+
+logger = logging.getLogger(__name__)
 class KnowledgeAgent:
     def __init__(self):
         preloader = KnowledgeModelPreloader()
@@ -45,6 +48,10 @@ class KnowledgeAgent:
             )
 
             if not response.tool_calls:
+                logger.warning(
+                    "The Knowledge Agent did not request the RAG Tool."
+                )
+
                 return KnowledgeAgentResult(
                     status="error",
                     query=query,
@@ -164,6 +171,10 @@ class KnowledgeAgent:
             )
 
         except Exception:
+            logger.exception(
+                "An error occurred during Knowledge Agent execution."
+            )
+
             return KnowledgeAgentResult(
                 status="error",
                 query=query,

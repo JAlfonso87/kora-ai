@@ -54,10 +54,15 @@ class KnowledgeModelPreloader:
         self.provider = ChatGroq(
             api_key=os.getenv("LLM_API_KEY"),
             model=os.getenv("LLM_MODEL"),
+            temperature=0.0,
+            max_tokens=512,
         )
 
         self.provider_with_tools = (
-            self.provider.bind_tools(tools_rag)
+            self.provider.bind_tools(
+                tools_rag,
+                tool_choice="rag_query",
+            )
         )
 
         self.template = PROMPT_TEMPLATE
