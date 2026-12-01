@@ -12,7 +12,17 @@ from app.toolbox_module.tool_handler import handle_tool_call
 
 class KnowledgeAgent:
     def __init__(self):
-        self.model = KnowledgeModelPreloader().chain
+        preloader = KnowledgeModelPreloader()
+
+        self.model = preloader.chain
+
+        self.evidence_validation_chain = (
+            preloader.evidence_validator_chain
+        )
+
+        self.answer_generation_chain = (
+            preloader.answer_generation_chain
+        )
 
     def generate_response(self, query: str) -> KnowledgeAgentResult:
         query = query.strip()
@@ -36,9 +46,10 @@ class KnowledgeAgent:
 
             if not response.tool_calls:
                 return KnowledgeAgentResult(
-                    status="success",
+                    status="error",
                     query=query,
-                    answer=response.content or "",
+                    answer=None,
+                    sources=[],
                 )
 
             tool_messages.append(response)
@@ -89,18 +100,67 @@ class KnowledgeAgent:
                     sources=[],
                 )
 
-            final_response = self.model.invoke(
+            evidence_validation = (
+                self.evidence_validation_chain.invoke(
+                    {
+                        "query": query,
+                        "evidence": json.dumps(
+                            results,
+                            ensure_ascii=False,
+                        ),
+                    }
+                )
+            )
+
+            if not evidence_validation.is_sufficient:
+                return KnowledgeAgentResult(
+                    status="no_information",
+                    query=query,
+                    answer=None,
+                    sources=[],
+                )
+
+            final_response = self.answer_generation_chain.invoke(
                 {
                     "query": query,
-                    "tool_messages": tool_messages,
+                    "evidence": json.dumps(
+                        results,
+                        ensure_ascii=False,
+                    ),
                 }
             )
+
+            if not isinstance(final_response.content, str):
+                return KnowledgeAgentResult(
+                    status="error",
+                    query=query,
+                    answer=None,
+                    sources=[],
+                )
+
+            answer = final_response.content.strip()
+
+            if not answer:
+                return KnowledgeAgentResult(
+                    status="error",
+                    query=query,
+                    answer=None,
+                    sources=[],
+                )
+
+            if answer == "INSUFFICIENT_EVIDENCE":
+                return KnowledgeAgentResult(
+                    status="no_information",
+                    query=query,
+                    answer=None,
+                    sources=[],
+                )
 
             return KnowledgeAgentResult(
                 status="success",
                 query=query,
-                answer=final_response.content or "",
-                sources=sources
+                answer=answer,
+                sources=sources,
             )
 
         except Exception:
