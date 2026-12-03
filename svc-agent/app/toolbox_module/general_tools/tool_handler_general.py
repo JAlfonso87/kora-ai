@@ -7,6 +7,7 @@ class ToolHandler:
     def __init__(self, nutritional_context: NutritionalContext, planner_agent: PlannerAgent):
         self.nutritional_context = nutritional_context
         self.planner_agent = planner_agent
+        self.bayes_tool = BayesTool()
         
     def handle(self, tool_call: dict, contextual_messages: list):
         # Get the tool name and arguments from the LLM response.
@@ -31,7 +32,10 @@ class ToolHandler:
             case "rag_query": 
                 return tool["function"](params.query)
             case "bayes_reasoning":
-                result = BayesTool.bayes_reasoning_query(self.nutritional_context, params)
+                return self.bayes_tool.bayes_reasoning_query(
+                    context=self.nutritional_context,
+                    params=params,
+                )
             case "delegate_to_planner_agent":
                 result = tool["function"](self.planner_agent, self.nutritional_context, contextual_messages, params)
             case _:
