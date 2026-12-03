@@ -39,6 +39,13 @@ from app.toolbox_module.general_tools.models.output_models_general import (
     VisionToolResult,
 )
 from app.probabilistic_module.evidence import EvidenceProcessor
+from app.ai_module.agents.analysis_validation.handling_models import (
+    ResultHandlingRequest,
+    ResultHandlingReport,
+)
+from app.ai_module.agents.analysis_validation.result_handler import (
+    ResultHandler,
+)
 
 
 class AnalysisValidationAgent:
@@ -159,6 +166,7 @@ class AnalysisValidationAgent:
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
         self.bayes_tool = BayesTool()
+        self.result_handler = ResultHandler()
 
     def run(self, request: AnalysisValidationRequest) -> AnalysisValidationResult:
         """Execute the complete analysis and validation workflow."""
@@ -247,6 +255,18 @@ class AnalysisValidationAgent:
             query=request.query,
             summary=summary,
             results=validated_results,
+        )
+
+    def run_with_report(self, request: ResultHandlingRequest) -> ResultHandlingReport:
+        """Validate agent results and generate a structured handling report."""
+
+        validation_result = self.run(
+            request.validation_request,
+        )
+
+        return self.result_handler.handle(
+            request,
+            validation_result,
         )
 
     def _validate_result(self, received_result: ReceivedAgentResult, request: AnalysisValidationRequest) -> ValidatedAgentResult:
