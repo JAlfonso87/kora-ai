@@ -38,8 +38,18 @@ class BayesTool:
 
         # Merge only the optional, scenario-specific signals supplied to the tool.
         # These must be grounded in the request/history/context, not guessed.
+        
+        # Protect nutritional context fields from external overrides.
+        protected_fields = set(NutritionalContext.model_fields)
+
         if params.context:
-            context_data.update(params.context)
+            additional_context = {
+                key: value
+                for key, value in params.context.items()
+                if key not in protected_fields
+            }
+
+            context_data.update(additional_context)
 
         result = self.bayes_tool(
             scenario_id=params.scenario_id,
@@ -131,6 +141,10 @@ class BayesTool:
 
         safety_block, safety_reason = self._check_safety(context)
 
+        # Safety restrictions take precedence over probabilistic evidence.
+        if safety_block and "restrictions_ok" in processor._valid_ids:
+            evidence_map["restrictions_ok"] = False
+
         engine = BayesEngine(scenario)
 
         for evidence_id, present in evidence_map.items():
@@ -178,14 +192,32 @@ class BayesTool:
         if context.get("unavailable") is True:
             return True, "Alimento no disponible; verificar disponibilidad antes de recomendar"
 
-        # Lista explícita de alérgenos en la comida candidata
-        allergies = context.get("allergies") or []
-        candidate_foods = context.get("candidate_foods") or context.get("foods") or []
-        if allergies and candidate_foods:
-            allergy_set = {a.lower() for a in allergies}
-            for food in candidate_foods:
-                if str(food).lower() in allergy_set:
-                    return True, f"Alimento '{food}' está en la lista de alergias del usuario"
+        # Retrieve allergies from the stored nutritional context.
+        food_restrictions = context.get("food_restrictions") or {}
+
+        registered_allergies = food_restrictions.get("allergies") or []
+        explicit_allergies = context.get("allergies") or []
+
+        # Combine registered and explicitly provided allergies.
+        allergy_set = {
+            allergy.strip().casefold()
+            for allergy in registered_allergies + explicit_allergies
+            if isinstance(allergy, str) and allergy.strip()
+        }
+
+        candidate_foods = (
+            context.get("candidate_foods")
+            or context.get("foods")
+            or []
+        )
+
+        # Check candidate foods against known allergies.
+        for food in candidate_foods:
+            if str(food).strip().casefold() in allergy_set:
+                return (
+                    True,
+                    f"Alimento '{food}' está en la lista de alergias del usuario",
+                )
 
         return False, None
 

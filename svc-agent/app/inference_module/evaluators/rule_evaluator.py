@@ -100,8 +100,8 @@ def _compare(actual: Any, operator: str, expected: Any) -> bool:
 
 class RuleEngine:
     def __init__(self, session_id: str, nutritional_context: NutritionalContext, food_context: FoodContext):
-        self.session_id = session_id,
-        self.nutritional_context = nutritional_context,
+        self.session_id = session_id
+        self.nutritional_context = nutritional_context
         self.food_context = food_context
         self.rules_path = Path(__file__).resolve().parent.parent/"rules_catalog.json"
         self.facts = build_fact_base(self.nutritional_context)
@@ -178,6 +178,15 @@ class RuleEngine:
 
         # Missing or None values cannot be compared safely.
         if not known:
+            missing_facts = [fact_name]
+
+            reference = condition.value_from_fact
+
+            if reference is not None and (
+                reference not in facts or facts[reference] is None
+            ):
+                missing_facts.append(reference)
+
             return ConditionResult(
                 fact=fact_name,
                 operator=operator,
@@ -188,6 +197,7 @@ class RuleEngine:
                     "Fact is missing or unknown; "
                     "condition was not evaluated."
                 ),
+                missing_facts=sorted(set(missing_facts)),
             )
 
         # Resolve either a literal value or another fact.
@@ -205,6 +215,7 @@ class RuleEngine:
                         f"Referenced fact '{reference}' is missing "
                         "or unknown."
                     ),
+                    missing_facts=[reference],
                 )
 
             expected = facts[reference]
