@@ -1,7 +1,4 @@
-import json
-
 from langchain.messages import SystemMessage
-from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from app.context_module.nutritional_profile.models import NutritionalContext
 from app.context_module.food_profile.models import FoodContext
@@ -70,9 +67,6 @@ class PlannerAgent:
                 "query": args["query"],
                 "rule_messages": rule_messages
             }
-
-            print("PLANNER AGENT CURRENT PAYLOAD: ")
-            print(payload)
 
             response = self.model.invoke(payload)
 

@@ -19,12 +19,18 @@ class ToolHandlerKnowledge:
         self.food_context = food_context
 
     async def handle(self, tool_call: dict):
-        tool_name = tool_call["name"]
-        arguments = tool_call["args"]
+        
+        tool_name = tool_call.get("name")
+        tool_args = tool_call.get("args")
+
+        print(f"(KNOWLEDGE TOOL HANDLER): EXECUTING GENERAL TOOL '{tool_name}' WITH ARGUMENTS: {tool_args}")
 
         tool = self.tools[tool_name]
-        result = await tool.ainvoke(arguments)
+        result = await tool.ainvoke(tool_args)
 
-        return result
+        print(f"\nfunction: 'knowledge_handler' ")
+        print(f"returning: {result[-1]["text"]}")
+
+        return result[-1]["text"]
 
 

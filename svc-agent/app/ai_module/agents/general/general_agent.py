@@ -155,7 +155,7 @@ class GeneralAgent:
                                 food_context_enforcer(self.food_context_manager, self.session_id, [message.model_dump()])
                             case "CALCULATED_CURRENT_CONSUMPTION":
                                 context_enforcer(self.nutritional_context_manager, self.session_id, [message.model_dump()], consumption_update = True)
-                            case "REGISTERED_NUTRITIONAL_GOALS" | "CALCULATE_REMAINING_NUTRIENTS":
+                            case "REGISTERED_NUTRITIONAL_GOALS" | "CALCULATED_REMAINING_NUTRIENTS":
                                 context_enforcer(self.nutritional_context_manager, self.session_id, [message.model_dump()], goal_update = True)
 
                     continue

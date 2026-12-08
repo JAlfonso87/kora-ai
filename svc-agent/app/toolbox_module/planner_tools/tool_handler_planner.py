@@ -22,27 +22,25 @@ class ToolHandlerPlanner:
         self.food_context = food_context
 
     async def handle(self, tool_call: dict):
-        print(f"(PLANNER TOOL HANDLER): EXECUTING GENERAL TOOL '{tool_call["name"]}' WITH ARGUMENTS: {[tool_call["args"]]}")
+        
+        tool_name = tool_call.get("name")
+        tool_args = tool_call.get("args")
 
-        tool_name = tool_call["name"]
-        tool_args = tool_call["args"]
+        print(f"(PLANNER TOOL HANDLER): EXECUTING GENERAL TOOL '{tool_name}' WITH ARGUMENTS: {tool_args}")
 
         arguments = {
             "nutritional_context": self.nutritional_context.model_dump(),
             "food_context": self.food_context.model_dump(),
-            "args": tool_args["args"],
         }
 
-        print("CORRECTED ARGUMENTS")
-        print(arguments)
+        if tool_args:
+            arguments["args"] = tool_args["args"]
 
         tool = self.tools[tool_name]
         result = await tool.ainvoke(arguments)
 
-        print("PLANNER HANDLER RESULT: ")
-        print(json.loads(result[-1]["text"]))
-
-        print(f"\nRESULT TYPE: {type(json.loads(result[-1]["text"]))}")
+        print(f"\nfunction: 'planner_handler' ")
+        print(f"returning: {result[-1]["text"]}")
 
         return json.loads(result[-1]["text"])
 
