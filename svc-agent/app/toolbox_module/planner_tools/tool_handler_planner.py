@@ -1,28 +1,48 @@
+import json 
+
 from app.context_module.nutritional_profile.models import NutritionalContext
 from app.context_module.food_profile.models import FoodContext
 
 from app.toolbox_module.planner_tools.tool_pack_planner import TOOLPACK_SPECS_PLANNER
 
 class ToolHandlerPlanner:
-    def __init__(self, nutritional_context: NutritionalContext, food_context: FoodContext):
+
+    def __init__(
+        self,
+        tools,
+        nutritional_context: NutritionalContext,
+        food_context: FoodContext
+    ):
+        self.tools = {
+            tool.name: tool
+            for tool in tools
+        }
+
         self.nutritional_context = nutritional_context
         self.food_context = food_context
 
-    def handle(self, tool_call: dict):
-        print(f"(PLANNER TOOL HANDLER): EXECUTING PLANNER TOOL '{tool_call["name"]}' WITH ARGUMENTS: {[tool_call["args"]]}")
+    async def handle(self, tool_call: dict):
+        print(f"(PLANNER TOOL HANDLER): EXECUTING GENERAL TOOL '{tool_call["name"]}' WITH ARGUMENTS: {[tool_call["args"]]}")
 
         tool_name = tool_call["name"]
-        arguments = tool_call["args"]
+        tool_args = tool_call["args"]
 
-        tool = TOOLPACK_SPECS_PLANNER[tool_name]
-        params = tool["params_model"] if not arguments else tool["params_model"].model_validate(arguments)
+        arguments = {
+            "nutritional_context": self.nutritional_context.model_dump(),
+            "food_context": self.food_context.model_dump(),
+            "args": tool_args["args"],
+        }
 
-        result = tool["function"](self.nutritional_context, self.food_context, params) if params is not None else tool["function"](self.nutritional_context, self.food_context)
+        print("CORRECTED ARGUMENTS")
+        print(arguments)
 
-        print(f"\nfunction: 'planner_handler' ")
-        print(f"returning: {result}")
+        tool = self.tools[tool_name]
+        result = await tool.ainvoke(arguments)
 
-        return result
+        print("PLANNER HANDLER RESULT: ")
+        print(json.loads(result[-1]["text"]))
 
+        print(f"\nRESULT TYPE: {type(json.loads(result[-1]["text"]))}")
 
+        return json.loads(result[-1]["text"])
 

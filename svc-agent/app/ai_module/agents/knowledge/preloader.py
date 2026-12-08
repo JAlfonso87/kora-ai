@@ -6,24 +6,24 @@ from langchain_core.prompts import (
 )
 from langchain_groq import ChatGroq
 
+from app.ai_module.agents.knowledge.models import KnowledgeEvidenceValidation
 from app.ai_module.agents.knowledge.prompt import (
+    RAG_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
     EVIDENCE_VALIDATION_PROMPT,
     ANSWER_GENERATION_PROMPT
 )
-from app.ai_module.agents.knowledge.models import (
-    KnowledgeEvidenceValidation
-)
-from app.toolbox_module.rag_tools.tool_calls_rag import tools_rag
+
+from app.toolbox_module.knowledge_tools.tool_pack_knowledge import TOOLPACK_KNOWLEDGE
 
 PROMPT_TEMPLATE = ChatPromptTemplate.from_messages(
     [
         ("system", SYSTEM_PROMPT),
-        ("human", "{query}"),
-        MessagesPlaceholder(
-            variable_name="tool_messages",
-            optional=True
-        ),
+        ("system", RAG_SYSTEM_PROMPT),
+        MessagesPlaceholder(variable_name="contextual_messages"),
+        MessagesPlaceholder(variable_name="tool_messages", optional = True ),
+        ("system", "El NutritionalContext actual es: {context}"),
+        ("human", "Tienes la siguiente instrucción: {query}")
     ]
 )
 
@@ -50,7 +50,7 @@ ANSWER_GENERATION_TEMPLATE = ChatPromptTemplate.from_messages(
 )
 
 class KnowledgeModelPreloader:
-    def __init__(self):
+    def __init__(self, tools):
         self.provider = ChatGroq(
             api_key=os.getenv("LLM_API_KEY"),
             model=os.getenv("LLM_MODEL"),
@@ -58,12 +58,7 @@ class KnowledgeModelPreloader:
             max_tokens=512,
         )
 
-        self.provider_with_tools = (
-            self.provider.bind_tools(
-                tools_rag,
-                tool_choice="rag_query",
-            )
-        )
+        self.provider_with_tools = self.provider.bind_tools(tools = tools, tool_choice = "rag_query")
 
         self.template = PROMPT_TEMPLATE
 

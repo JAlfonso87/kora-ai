@@ -1,4 +1,4 @@
-from app.toolbox_module.rag_tools.tool_functions_rag import RAGTool
+from app.toolbox_module.knowledge_tools.tool_functions_knowledge import KnowledgeTools
 from app.toolbox_module.general_tools.models.input_models_general import RAGQueryRequirements
 
 tools_rag = [
@@ -21,7 +21,7 @@ tools_rag = [
 
 tool_specs_rag = {
     "rag_query": {
-        "function": RAGTool().execute,
+        "function": KnowledgeTools().execute_rag_query,
         "params_model": RAGQueryRequirements
     },
 }
