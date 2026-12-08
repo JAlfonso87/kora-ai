@@ -22,6 +22,7 @@ class UserProfile(BaseModel):
         description="User's height expressed in centimeters.",
     )
     activity_level: Literal["sedentary", "low", "moderate", "active"] | None = Field(
+        default = None,
         description="User's general activity level."
     )
 

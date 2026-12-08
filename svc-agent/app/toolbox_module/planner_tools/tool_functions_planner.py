@@ -10,7 +10,7 @@ from app.toolbox_module.planner_tools.models.input_models_planner import MealReg
 
 
 class PlannerTools():
-    def register_new_meal(nutritional_context: NutritionalContext, food_context: FoodContext, args: MealRegistrationInput) -> Meal:
+    def register_new_meal(nutritional_context: NutritionalContext, food_context: FoodContext, args: MealRegistrationInput):
         meal_translator = StructurerAgent(Meal)
         structured_meal = meal_translator.invoke([
             SystemMessage(content="""

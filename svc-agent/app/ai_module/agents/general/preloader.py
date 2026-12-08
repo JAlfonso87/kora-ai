@@ -18,9 +18,12 @@ PROMPT_TEMPLATE = ChatPromptTemplate.from_messages(
 )
 
 class ModelPreloader:
+
     def __init__(self):
-        self.provider = ChatGroq(api_key=os.getenv("LLM_API_KEY"), model=os.getenv("LLM_MODEL"))
+        self.provider = ChatGroq(
+            api_key=os.getenv("LLM_API_KEY"),
+            model=os.getenv("LLM_MODEL")
+        )
         self.provider_w_tools = self.provider.bind_tools(TOOLPACK)
         self.template = PROMPT_TEMPLATE
         self.chain = self.template | self.provider_w_tools
-        

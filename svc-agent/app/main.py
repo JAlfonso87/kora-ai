@@ -5,7 +5,7 @@ import logging
 import traceback
 import uuid
 
-from app.models import AgentResponse
+from app.models import AgentResponse, AgentRequest
 
 from app.ai_module.agents.general.general_agent import GeneralAgent
 from app.ai_module.memory_manager.memory import Memory
@@ -35,7 +35,7 @@ app.add_middleware(
 
 REQUEST_IMAGE_KEY = "request_image"
 
-general_agent = GeneralAgent()
+general_agent = None
 
 @app.get("/")
 def health_check():
@@ -49,24 +49,37 @@ async def test_memory():
     return { "message": "RUNNING TESTS. CHECK SERVER CONSOLE FOR RESULTS."}
 
 @app.post("/agent/query", response_model=AgentResponse)
-async def query_agent(message: str = Form(...),
+async def query_agent(
+    message: str = Form(...),
     session_id: str = Form(""),
     nutritional_context: str = Form(""),
     image: UploadFile | None = File(None),
-    ):
-        
+):
+    global general_agent
+
+    # Inicializar o recuperar sesión
+    current_session_id = session_id or str(uuid.uuid4())
+
+    if general_agent is None:
+        general_agent = await GeneralAgent.create(current_session_id)
+    elif current_session_id != general_agent.session_id:
+        general_agent = await GeneralAgent.create(current_session_id)
+
     try:
-        # 1. Limpiar imagen anterior de esta "ranura"
+        # 1. Limpiar imagen anterior
         IMAGE_DICT.pop(REQUEST_IMAGE_KEY, None)
 
-        # 2. Si viene imagen, guardarla en IMAGE_DICT
+        # 2. Procesar imagen recibida
         if image is not None and image.filename:
             image_bytes = await image.read()
+
             if image_bytes:
                 IMAGE_DICT[REQUEST_IMAGE_KEY] = image_bytes
 
-        # 4. Llamar al agente (sin cambiar su firma)
-        response_text, vision_result = general_agent.generate_response(message)
+        # 3. Llamar al agente
+        response_text, vision_result = (
+            await general_agent.generate_response(message)
+        )
 
         return AgentResponse(
             response=response_text,
@@ -84,14 +97,12 @@ async def query_agent(message: str = Form(...),
             str(exc),
             traceback.format_exc(),
         )
+
         raise HTTPException(
-            status_code=400, 
-            detail=(
-                f"ValueError: {type(exc).__name__}: {exc}\n"
-                f"Traceback:\n{traceback.format_exc()}"
-            ),
+            status_code=400,
+            detail=f"ValueError: {type(exc).__name__}: {exc}",
         ) from exc
-    
+
     except Exception as exc:
         logger.error(
             "Unexpected exception while generating response:\n"
@@ -102,12 +113,10 @@ async def query_agent(message: str = Form(...),
             str(exc),
             traceback.format_exc(),
         )
+
         raise HTTPException(
             status_code=500,
-            detail=(
-                f"Unexpected error: {type(exc).__name__}: {exc}\n"
-                f"Traceback:\n{traceback.format_exc()}"
-            ),
+            detail=f"Unexpected error: {type(exc).__name__}: {exc}",
         ) from exc
 
 """

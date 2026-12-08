@@ -2,7 +2,7 @@ from app.rag_module.database.search_document import SearchDocument
 from app.rag_module.embeddings.embedding_generator import EmbeddingGenerator
 from app.toolbox_module.general_tools.models.input_models_general import RAGQueryRequirements
 
-class RAGTool:
+class KnowledgeTools:
     def __init__(
         self,
         limit: int = 5,
@@ -13,7 +13,7 @@ class RAGTool:
         self.limit = limit
         self.min_similarity = min_similarity
 
-    def execute(self, query: str) -> dict:
+    def execute_rag_query(self, query: str) -> dict:
         params = RAGQueryRequirements(query=query)
 
         embedded_query = self.embedding_generator.generate(params.query)
@@ -33,8 +33,16 @@ class RAGTool:
             for result in results
         ]
 
-        return {
-            "query": params.query,
-            "results": results,
-            "sources": sources
+        payload = {
+            "action": "EXECUTED_RAG_QUERY",
+            "content": {
+                "query": params.query,
+                "results": results,
+                "sources": sources
+            }
         }
+
+        print(f"\nfunction: 'rag_query'")
+        print(f"returning: {payload}")
+
+        return payload

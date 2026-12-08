@@ -1,28 +1,46 @@
+import json 
+
 from app.context_module.nutritional_profile.models import NutritionalContext
 from app.context_module.food_profile.models import FoodContext
 
 from app.toolbox_module.planner_tools.tool_pack_planner import TOOLPACK_SPECS_PLANNER
 
 class ToolHandlerPlanner:
-    def __init__(self, nutritional_context: NutritionalContext, food_context: FoodContext):
+
+    def __init__(
+        self,
+        tools,
+        nutritional_context: NutritionalContext,
+        food_context: FoodContext
+    ):
+        self.tools = {
+            tool.name: tool
+            for tool in tools
+        }
+
         self.nutritional_context = nutritional_context
         self.food_context = food_context
 
-    def handle(self, tool_call: dict):
-        print(f"(PLANNER TOOL HANDLER): EXECUTING PLANNER TOOL '{tool_call["name"]}' WITH ARGUMENTS: {[tool_call["args"]]}")
+    async def handle(self, tool_call: dict):
+        
+        tool_name = tool_call.get("name")
+        tool_args = tool_call.get("args")
 
-        tool_name = tool_call["name"]
-        arguments = tool_call["args"]
+        print(f"(PLANNER TOOL HANDLER): EXECUTING GENERAL TOOL '{tool_name}' WITH ARGUMENTS: {tool_args}")
 
-        tool = TOOLPACK_SPECS_PLANNER[tool_name]
-        params = tool["params_model"] if not arguments else tool["params_model"].model_validate(arguments)
+        arguments = {
+            "nutritional_context": self.nutritional_context.model_dump(),
+            "food_context": self.food_context.model_dump(),
+        }
 
-        result = tool["function"](self.nutritional_context, self.food_context, params) if params is not None else tool["function"](self.nutritional_context, self.food_context)
+        if tool_args:
+            arguments["args"] = tool_args
+
+        tool = self.tools[tool_name]
+        result = await tool.ainvoke(arguments)
 
         print(f"\nfunction: 'planner_handler' ")
-        print(f"returning: {result}")
+        print(f"returning: {result[-1]["text"]}")
 
-        return result
-
-
+        return json.loads(result[-1]["text"])
 

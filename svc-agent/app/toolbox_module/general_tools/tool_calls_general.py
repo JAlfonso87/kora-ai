@@ -1,7 +1,8 @@
 from app.toolbox_module.general_tools.tool_functions_general import Tools
 from app.toolbox_module.general_tools.models.input_models_general import (
     NutritionalContextUpdate,
-    PlannerQuery
+    PlannerQuery,
+    KnowledgeQuery
 )
 
 tools_context = [
@@ -52,6 +53,28 @@ tools_general = [
             ),
             "parameters": PlannerQuery.model_json_schema()
         }
+    },
+        {
+        "type": "function",
+        "function": {
+            "name": "delegate_to_knowledge_agent",
+            "description": (
+                """
+                Delegates information-retrieval-related tasks to the Knowledge, a specialized agent responsible for retrieving specific information previously loaded in the system.
+
+                The PlannerAgent is responsible for:
+
+                RAG queries: The agent can scan pre-existing documents loaded beforehand looking for information related to the user's query.
+
+                Delegation Guidelines:
+
+                Do not delegate unrelated tasks to this agent.
+
+                Return the PlannerAgent's results to the user or incorporate them into the overall response as appropriate.
+                """
+            ),
+            "parameters": KnowledgeQuery.model_json_schema()
+        }
     }
 ]
 
@@ -63,5 +86,9 @@ tool_specs_general = {
     "delegate_to_planner_agent": {
         "function": Tools.delegate_to_planner_agent,
         "params_model": PlannerQuery
+    },
+    "delegate_to_knowledge_agent": {
+        "function": Tools.delegate_to_knowledge_agent,
+        "params_model": KnowledgeQuery
     }
 }

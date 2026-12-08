@@ -1,5 +1,4 @@
 from dotenv import load_dotenv
-from pathlib import Path
 import json
 import uuid
 
@@ -14,32 +13,80 @@ from app.context_module.nutritional_profile.enforcer import context_enforcer
 from app.context_module.food_profile.manager import FoodContextManager
 from app.context_module.food_profile.enforcer import food_context_enforcer
 
-from app.inference_module.generators.fact_generator import build_fact_base
-from app.toolbox_module.general_tools.models.input_models_general import Rule
-from app.inference_module.formatters.debug_formatter import format_evaluation
-from app.inference_module.formatters.rule_message_formatter import evaluation_to_message
-
 from app.ai_module.agents.planner.planner_agent import PlannerAgent
+from app.ai_module.agents.knowledge.knowledge_agent import KnowledgeAgent
+
 from app.toolbox_module.general_tools.tool_handler_general import ToolHandler
 
-# Loads environment variables from the local .env file.
 load_dotenv()
 
 class GeneralAgent:
-    def __init__(self):
-        self.session_id = str(uuid.uuid4())
-        self.model = ModelPreloader().chain
-        self.memory = Memory(self.session_id)
+    def __init__(
+        self,
+        session_id,
+        model,
+        memory,
+        nutritional_context_manager,
+        nutritional_context,
+        food_context_manager,
+        food_context,
+        tool_handler
+    ):
+        self.session_id = session_id
+        self.model = model
+        self.memory = memory
 
-        self.nutritional_context_manager = NutritionalContextManager()
-        self.nutritional_context = self.nutritional_context_manager.get_context(self.session_id)
+        self.nutritional_context_manager = nutritional_context_manager
+        self.nutritional_context = nutritional_context
 
-        self.food_context_manager = FoodContextManager()
-        self.food_context = self.food_context_manager.get_context(self.session_id)
+        self.food_context_manager = food_context_manager
+        self.food_context = food_context
 
-        self.tool_handler = ToolHandler(self.nutritional_context, PlannerAgent(self.session_id, self.nutritional_context, self.food_context))
+        self.tool_handler = tool_handler
+
+    @classmethod
+    async def create(cls, session_id):
+        memory = Memory(session_id)
+
+        nutritional_context_manager = NutritionalContextManager()
+        nutritional_context = nutritional_context_manager.get_context(session_id)
+
+        food_context_manager = FoodContextManager()
+        food_context = food_context_manager.get_context(session_id)
+
+        planner_agent = await PlannerAgent.create(
+            session_id,
+            nutritional_context,
+            food_context
+        )
+
+        knowledge_agent = await KnowledgeAgent.create(
+            session_id,
+            nutritional_context,
+            food_context
+        )
+
+        tool_handler = ToolHandler(
+            nutritional_context,
+            food_context,
+            planner_agent,
+            knowledge_agent
+        )
+
+        model = ModelPreloader().chain
+
+        return cls(
+            session_id,
+            model,
+            memory,
+            nutritional_context_manager,
+            nutritional_context,
+            food_context_manager,
+            food_context,
+            tool_handler
+        )
     
-    def generate_response(
+    async def generate_response(
         self,
         message: str,
     ) -> tuple[str, str, dict | None]:
@@ -90,7 +137,7 @@ class GeneralAgent:
 
                 # Executes the requested application tool using
                 # the current nutritional context.
-                result = self.tool_handler.handle(tool_call = tool_call, contextual_messages = self.memory.get_last_messages())
+                result = await self.tool_handler.handle(tool_call = tool_call, contextual_messages = self.memory.get_last_messages())
 
                 if tool_call["name"] == "delegate_to_planner_agent":
                     for message in result["content"]:
@@ -108,7 +155,7 @@ class GeneralAgent:
                                 food_context_enforcer(self.food_context_manager, self.session_id, [message.model_dump()])
                             case "CALCULATED_CURRENT_CONSUMPTION":
                                 context_enforcer(self.nutritional_context_manager, self.session_id, [message.model_dump()], consumption_update = True)
-                            case "REGISTERED_NUTRITIONAL_GOALS" | "CALCULATE_REMAINING_NUTRIENTS":
+                            case "REGISTERED_NUTRITIONAL_GOALS" | "CALCULATED_REMAINING_NUTRIENTS":
                                 context_enforcer(self.nutritional_context_manager, self.session_id, [message.model_dump()], goal_update = True)
 
                     continue

@@ -7,7 +7,7 @@ from app.context_module.food_profile.models import Meal
 
 from app.inference_module.operators import Operator
 
-from app.ai_module.agents.available_queries import PlannerAvailableQueries
+from app.ai_module.agents.available_queries import PlannerAvailableQueries, KnowledgeAvailableQueries
 
 """ -- GENERAL TOOLS -- """
 
@@ -64,6 +64,11 @@ class FoodContextUpdate(BaseModel):
 
 class PlannerQuery(BaseModel):
     query: PlannerAvailableQueries = Field(
+        description = "Brief query sent from the main agent to the sub-agent"
+    )
+
+class KnowledgeQuery(BaseModel):
+    query: KnowledgeAvailableQueries = Field(
         description = "Brief query sent from the main agent to the sub-agent"
     )
 
