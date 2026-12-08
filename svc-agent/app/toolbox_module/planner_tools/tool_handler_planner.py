@@ -34,7 +34,7 @@ class ToolHandlerPlanner:
         }
 
         if tool_args:
-            arguments["args"] = tool_args["args"]
+            arguments["args"] = tool_args
 
         tool = self.tools[tool_name]
         result = await tool.ainvoke(arguments)

@@ -19,6 +19,6 @@ PROMPT_TEMPLATE = ChatPromptTemplate.from_messages(
 class PlannerModelPreloader:
     def __init__(self, tools):
         self.provider = ChatGroq(api_key=os.getenv("LLM_API_KEY"), model=os.getenv("LLM_MODEL"))
-        self.provider_w_tools = self.provider.bind_tools(tools = tools)
+        self.provider_w_tools = self.provider.bind_tools(TOOLPACK_PLANNER)
         self.template = PROMPT_TEMPLATE
         self.chain = self.template | self.provider_w_tools
