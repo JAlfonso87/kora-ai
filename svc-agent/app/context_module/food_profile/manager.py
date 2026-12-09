@@ -15,11 +15,19 @@ class FoodContextManager:
             with pool.connection() as conn:
                 session_day_id = get_session_day(conn, session_id, date.today())
 
+            """
             if session_day_id is None:
                 self.contexts[session_id] = FoodContext()
                 insert_food_context(session_id = session_id, food_context = self.contexts[session_id])
             else:
                 self.contexts[session_id] = get_food_context(session_day_id)
+            """
+            retrieved_context = get_food_context(session_day_id) 
+            if retrieved_context is None:
+                self.contexts[session_id] = FoodContext()
+                insert_food_context(session_id = session_id, food_context = self.contexts[session_id])
+            else:
+                self.contexts[session_id] = retrieved_context
 
             print(f"CURRENT FOOD CONTEXT: {self.contexts[session_id]}")
 

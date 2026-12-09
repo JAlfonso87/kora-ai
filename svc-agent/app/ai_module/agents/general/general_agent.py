@@ -11,7 +11,7 @@ from app.context_module.nutritional_profile.manager import NutritionalContextMan
 from app.context_module.nutritional_profile.enforcer import context_enforcer
 
 from app.context_module.food_profile.manager import FoodContextManager
-from app.context_module.food_profile.enforcer import food_context_enforcer
+# from app.context_module.food_profile.enforcer import food_context_enforcer
 
 from app.ai_module.agents.planner.planner_agent import PlannerAgent
 from app.ai_module.agents.knowledge.knowledge_agent import KnowledgeAgent
@@ -53,6 +53,9 @@ class GeneralAgent:
 
         food_context_manager = FoodContextManager()
         food_context = food_context_manager.get_context(session_id)
+
+        print("FOOD CONTEXT GENERAL AGENT: ")
+        print(food_context)
 
         planner_agent = await PlannerAgent.create(
             session_id,
@@ -151,13 +154,8 @@ class GeneralAgent:
                             )
                         )
                         match message.action:
-                            case "REGISTERED_NEW_MEAL":
-                                food_context_enforcer(self.food_context_manager, self.session_id, [message.model_dump()])
-                            case "CALCULATED_CURRENT_CONSUMPTION":
-                                context_enforcer(self.nutritional_context_manager, self.session_id, [message.model_dump()], consumption_update = True)
-                            case "REGISTERED_NUTRITIONAL_GOALS" | "CALCULATED_REMAINING_NUTRIENTS":
+                            case "REGISTERED_NUTRITIONAL_GOALS":
                                 context_enforcer(self.nutritional_context_manager, self.session_id, [message.model_dump()], goal_update = True)
-
                     continue
 
                 # Captures the result returned by the vision tool.
@@ -179,7 +177,7 @@ class GeneralAgent:
                 )
 
                 tool_content = result["content"]
-
+                
                 # Sends the tool result back to the LLM and associates it
                 # with the corresponding tool call through its ID.
                 tool_messages.append(
