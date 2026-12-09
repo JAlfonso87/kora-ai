@@ -19,7 +19,6 @@ import os
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-
 load_dotenv(BASE_DIR / ".env")
 
 AGENT_SERVICE_URL = os.getenv("AGENT_SERVICE_URL")
@@ -87,11 +86,11 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('POSTGRESQL_ADDON_DB'),
-        'USER': os.getenv('POSTGRESQL_ADDON_USER'),
-        'PASSWORD': os.getenv('POSTGRESQL_ADDON_PASSWORD'),
-        'HOST': os.getenv('POSTGRESQL_ADDON_HOST'),
-        'PORT': os.getenv('POSTGRESQL_ADDON_PORT'),
+        'NAME': os.getenv('DB_NAME'),
+        'USER': os.getenv('DB_USER'),
+        'PASSWORD': os.getenv('DB_PASSWORD'),
+        'HOST': os.getenv('DB_HOST', 'postgres'),
+        'PORT': os.getenv('DB_PORT', '5432'),
     }
 }
 
@@ -145,4 +144,5 @@ MAILERS = {
 CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5500",
     "http://localhost:5500",
+    "http://localhost:8080",
 ]

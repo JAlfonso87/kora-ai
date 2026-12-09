@@ -65,6 +65,14 @@ services:
       pgvector:
         condition: service_healthy
 
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8080:80"
+    networks:
+      - kora-ai
+
 volumes:
   postgres_data:
   pgvector_data:

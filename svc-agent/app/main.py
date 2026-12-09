@@ -26,7 +26,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5500",
-        "http://127.0.0.1:5500"
+        "http://127.0.0.1:5500",
+        "http://localhost:8080",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -37,16 +38,19 @@ REQUEST_IMAGE_KEY = "request_image"
 
 general_agent = None
 
+
 @app.get("/")
 def health_check():
     return {
         "message": "Kora AI Agent Service is running"
     }
 
+
 @app.get("/tests/memory")
 async def test_memory():
     MemoryTester(str(uuid.uuid4())).start_test()
-    return { "message": "RUNNING TESTS. CHECK SERVER CONSOLE FOR RESULTS."}
+    return {"message": "RUNNING TESTS. CHECK SERVER CONSOLE FOR RESULTS."}
+
 
 @app.post("/agent/query", response_model=AgentResponse)
 async def query_agent(
