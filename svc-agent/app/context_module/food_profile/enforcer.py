@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from app.toolbox_module.general_tools.tool_functions_general import Tools
+from app.toolbox_module.context_tools.tool_functions_context import ToolsContext
 
 from app.context_module.food_profile.manager import FoodContextManager
 
@@ -36,5 +36,5 @@ def food_context_enforcer(manager: FoodContextManager, session_id: str, messages
         """)
     ])
 
-    result = Tools.update_food_context(context, update)
+    result = ToolsContext.update_food_context(session_id, context, update)
     manager.save_context(session_id, result)

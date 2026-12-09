@@ -37,24 +37,39 @@ class PlannerAgent:
 
     @classmethod
     async def create(
-        cls, 
-        session_id: str, 
-        nutritional_context: NutritionalContext | None, 
+        cls,
+        session_id: str,
+        nutritional_context: NutritionalContext | None,
         food_context: FoodContext | None
-        
-        ):
+    ):
 
         async with MCPAdapter("http://localhost:8011/mcp") as client:
             tools = await client.list_tools()
 
         model = PlannerModelPreloader(tools).chain
-        memory = Memory(session_id = session_id)
+        memory = Memory(session_id=session_id)
 
-        tool_handler = ToolHandlerPlanner(tools, nutritional_context, food_context)
-        rule_engine = RuleEngine(session_id, nutritional_context, food_context)
+        tool_handler = ToolHandlerPlanner(
+            tools=tools,
+            session_id=session_id
+        )
 
-        return cls(session_id, model, memory, nutritional_context, food_context, tool_handler, rule_engine)
-    
+        rule_engine = RuleEngine(
+            session_id,
+            nutritional_context,
+            food_context
+        )
+
+        return cls(
+            session_id,
+            model,
+            memory,
+            nutritional_context,
+            food_context,
+            tool_handler,
+            rule_engine
+        )
+
     async def invoke(self, args: dict):
         rule_messages: list[SystemMessage] = []
         tool_messages: list[SubAgentToolResponse] = []
@@ -72,11 +87,18 @@ class PlannerAgent:
 
             if not response.tool_calls:
                 return tool_messages
-                    
+
+            tool_responses = []
+
             for tool_call in response.tool_calls:
-                result = SubAgentToolResponse(**await self.tool_handler.handle(tool_call = tool_call))
+
+                results = await self.tool_handler.handle(
+                    tool_call=tool_call
+                )
+
+                tool_responses.extend(results)
                 rule_messages = self.rule_engine.get_evaluation_results()
-                tool_messages.append(result)
+                tool_messages.extend(tool_responses)
 
             return tool_messages
 

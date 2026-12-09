@@ -227,6 +227,7 @@ def update_nctx_fields(conn, nutritional_context_id, nutritional_context: Nutrit
             )
 
 def update_fctx_fields(conn, session_day_id, food_context_id, food_context: FoodContext):
+    print(f"CALLING FUNCTION 'update_fctx_fields' with arguments: 'conn': {conn}, 'session_day_id': {session_day_id}, 'food_context_id': {food_context_id}, 'food_context': {food_context}")
     if food_context_id is None:
         with conn.cursor() as cur:
             cur.execute(

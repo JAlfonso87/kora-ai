@@ -1,10 +1,17 @@
 from app.toolbox_module.general_tools.tool_functions_general import Tools
+"""
 from app.toolbox_module.general_tools.models.input_models_general import (
     NutritionalContextUpdate,
     PlannerQuery,
     KnowledgeQuery
 )
+"""
+from app.toolbox_module.general_tools.models.input_models_general import (
+    PlannerQuery,
+    KnowledgeQuery
+)
 
+"""
 tools_context = [
     {
         "type": "function",
@@ -20,6 +27,7 @@ tools_context = [
         },
     },
 ]
+"""
 
 tools_general = [
     {
@@ -78,11 +86,24 @@ tools_general = [
     }
 ]
 
+"""
 tool_specs_general = {
     "update_nutritional_context": {
         "function": Tools.update_nutritional_context,
         "params_model": NutritionalContextUpdate
     },
+    "delegate_to_planner_agent": {
+        "function": Tools.delegate_to_planner_agent,
+        "params_model": PlannerQuery
+    },
+    "delegate_to_knowledge_agent": {
+        "function": Tools.delegate_to_knowledge_agent,
+        "params_model": KnowledgeQuery
+    }
+}
+"""
+
+tool_specs_general = {
     "delegate_to_planner_agent": {
         "function": Tools.delegate_to_planner_agent,
         "params_model": PlannerQuery
