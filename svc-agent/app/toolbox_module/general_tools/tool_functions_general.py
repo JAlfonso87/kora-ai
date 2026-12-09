@@ -1,6 +1,8 @@
 from app.toolbox_module.general_tools.models.input_models_general import NutritionalContextUpdate, PlannerQuery, FoodContextUpdate
 from app.context_module.nutritional_profile.models import NutritionalContext
 from app.context_module.food_profile.models import FoodContext
+from app.context_module.context_db.queries.update.main_queries import update_nutritional_context as nctx
+from app.context_module.context_db.queries.update.main_queries import update_food_context as fctx
 
 from app.ai_module.agents.planner.planner_agent import PlannerAgent
 from app.ai_module.agents.knowledge.knowledge_agent import KnowledgeAgent
@@ -9,6 +11,7 @@ from app.toolbox_module.general_tools.models.output_models_general import SubAge
 
 class Tools():
     def update_nutritional_context(
+        session_id: str,
         context: NutritionalContext,
         update: NutritionalContextUpdate,
         consumption_update: bool = False,
@@ -37,6 +40,8 @@ class Tools():
         if consumption_update is True:
             if update.current_consumption is not None:
                 context.current_consumption = update.current_consumption
+
+        nctx(session_id, context)    
 
         print(f"\nfunction: 'update_nutritional_context' ")
         print(f"returning: {context}")

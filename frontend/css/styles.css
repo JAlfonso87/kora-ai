@@ -1266,10 +1266,14 @@ body.sidebar-collapsed .kora-main {
 }
 
 .kora-vision-card__note {
-  margin: 0.65rem 0 0;
-  font-size: 0.75rem;
-  color: #9ca3af;
-  line-height: 1.4;
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #4b5563;
+  background: #f8fafc;
+  border-radius: 8px;
+  border-left: 3px solid #94a3b8;
 }
 
 .kora-vision-card__empty {
@@ -1304,4 +1308,14 @@ body.sidebar-collapsed .kora-main {
 .kora-btn.is-logged-in {
   border-color: #16a34a;
   color: #166534;
+}
+
+
+.kora-context-status.is-error {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-left: 3px solid #ef4444;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
 }

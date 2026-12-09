@@ -2,21 +2,21 @@
   "use strict";
 
   // ---------- Config ----------
+  // Un único usuario. Sin login. Sesión persistente en localStorage.
+  // Solo se habla con svc-agent (FormData).
   const AGENT_API_BASE = "http://localhost:8000";
-  const MANAGEMENT_API_BASE = "http://localhost:8001";
-
   const QUERY_URL = `${AGENT_API_BASE}/agent/query`;
-  const CONVERSATIONS_URL = `${MANAGEMENT_API_BASE}/api/conversations/`;
 
   const STORAGE_KEY = "kora_nutritional_context";
-  const USER_ID_STORAGE_KEY = "kora_user_id";
-  const USER_EMAIL_STORAGE_KEY = "kora_user_email";
-  const USER_NAME_STORAGE_KEY = "kora_user_name";
+  const SESSION_ID_KEY = "kora_session_id";
+  const CHAT_HISTORY_KEY = "kora_chat_history";
+
+  const DEFAULT_IMAGE_MESSAGE =
+    "Analiza los alimentos visibles en esta fotografía e identifica qué contiene.";
 
   // ---------- DOM ----------
   const form = document.getElementById("queryForm");
   const btnSubmit = document.getElementById("btnSubmit");
-  const btnClearSession = document.getElementById("btnClearSession");
   const btnRetry = document.getElementById("btnRetry");
   const btnNewChat = document.getElementById("btnNewChat");
   const sessionBadge = document.getElementById("sessionBadge");
@@ -36,11 +36,40 @@
   }
 
   // ---------- State ----------
-  let currentSessionId = null;
-  let currentConversationId = null;
+  // Un único session_id persistente: se crea una vez y se reutiliza siempre.
+  let currentSessionId = getOrCreateSessionId();
   let lastPayload = null;
   let lastImage = null;
-  let conversation = []; // { role, content, imageDataUrl?, visionResult? }
+  /** @type {{ role: string, content: string, imageDataUrl?: string|null, visionResult?: object|null }[]} */
+  let conversation = [];
+
+  // ---------- Session (única y persistente) ----------
+  function getOrCreateSessionId() {
+    try {
+      let id = localStorage.getItem(SESSION_ID_KEY);
+      if (id && id.trim()) return id.trim();
+      id =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : "kora-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(SESSION_ID_KEY, id);
+      return id;
+    } catch (_) {
+      return "kora-fallback-session";
+    }
+  }
+
+  function updateSessionUI() {
+    if (!sessionBadge) return;
+    if (currentSessionId) {
+      const short = currentSessionId.slice(0, 8) + "…";
+      sessionBadge.textContent = short;
+      sessionBadge.title = currentSessionId;
+    } else {
+      sessionBadge.textContent = "Sin sesión";
+      sessionBadge.title = "";
+    }
+  }
 
   // ---------- Helpers ----------
   function parseList(value) {
@@ -81,117 +110,163 @@
     return div.innerHTML;
   }
 
-  // ---------- Payload builder ----------
-  function buildPayload() {
+  /**
+   * Construye el objeto NutritionalContext exacto del backend:
+   * {
+   *   user_profile, goals, current_consumption, remaining_nutrients,
+   *   food_preferences, food_restrictions
+   * }
+   * Se serializa a JSON string y se envía en el Form field nutritional_context.
+   */
+  function buildNutritionalContext() {
     loadContextFromStorage();
 
-    const message = messageInput?.value.trim() || "";
-
-    const primary = document.getElementById("goalPrimary")?.value || null;
-    const calorieTarget = numOrNull(
-      document.getElementById("calorieTarget")?.value,
-    );
-    const proteinTarget = numOrNull(
-      document.getElementById("proteinTarget")?.value,
-    );
-
-    let goals = null;
-    if (primary && calorieTarget !== null && proteinTarget !== null) {
-      goals = {
-        primary,
-        calorie_target_kcal: calorieTarget,
-        protein_target_g: proteinTarget,
-      };
-    }
-
-    const caloriesConsumed = numOrZero(
-      document.getElementById("caloriesConsumed")?.value,
-    );
-    const proteinConsumed = numOrZero(
-      document.getElementById("proteinConsumed")?.value,
-    );
-
-    let current_consumption = null;
-    if (caloriesConsumed !== null && proteinConsumed !== null) {
-      current_consumption = {
-        calories_kcal: caloriesConsumed,
-        protein_g: proteinConsumed,
-      };
-    }
-
-    const caloriesRemaining = numOrZero(
-      document.getElementById("caloriesRemaining")?.value,
-    );
-    const proteinRemaining = numOrZero(
-      document.getElementById("proteinRemaining")?.value,
-    );
-
-    let remaining_nutrients = null;
-    if (caloriesRemaining !== null && proteinRemaining !== null) {
-      remaining_nutrients = {
-        calories_kcal: caloriesRemaining,
-        protein_g: proteinRemaining,
-      };
-    }
-
-    const preferred = parseList(
-      document.getElementById("preferredFoods")?.value || "",
-    );
-    let preferences = null;
-    if (preferred.length) {
-      preferences = { preferred_foods: preferred };
-    }
-
-    const avoided = parseList(
-      document.getElementById("avoidedFoods")?.value || "",
-    );
-    const unavailable = parseList(
-      document.getElementById("unavailableFoods")?.value || "",
-    );
-    const allergies = parseList(
-      document.getElementById("allergies")?.value || "",
-    );
-
-    let restrictions = null;
-    if (avoided.length || unavailable.length || allergies.length) {
-      restrictions = {
-        avoided_foods: avoided,
-        unavailable_foods: unavailable,
-        allergies,
-      };
-    }
-
+    // --- user_profile ---
     const age = numOrNull(document.getElementById("age")?.value);
     const sex = document.getElementById("sex")?.value || null;
     const weightKg = numOrNull(document.getElementById("weightKg")?.value);
     const heightCm = numOrNull(document.getElementById("heightCm")?.value);
+    const activityLevel = document.getElementById("activityLevel")?.value || null;
 
     let user_profile = null;
-    if (age !== null && sex && weightKg !== null && heightCm !== null) {
+    if (
+      age !== null ||
+      sex ||
+      weightKg !== null ||
+      heightCm !== null ||
+      activityLevel
+    ) {
       user_profile = {
-        age,
-        sex,
+        age: age,
+        sex: sex || null,
         weight_kg: weightKg,
         height_cm: heightCm,
+        activity_level: activityLevel || null,
+      };
+      // Quitar claves null para no enviar basura innecesaria (opcional pero limpio)
+      Object.keys(user_profile).forEach((k) => {
+        if (user_profile[k] === null) delete user_profile[k];
+      });
+      if (Object.keys(user_profile).length === 0) user_profile = null;
+    }
+
+    // --- goals ---
+    const primaryGoal = document.getElementById("goalPrimary")?.value || null;
+    const calorieTarget = numOrNull(document.getElementById("calorieTarget")?.value);
+    const proteinTarget = numOrNull(document.getElementById("proteinTarget")?.value);
+    const fatsTarget = numOrNull(document.getElementById("fatsTarget")?.value);
+    const carbsTarget = numOrNull(document.getElementById("carbsTarget")?.value);
+
+    let goals = null;
+    if (
+      primaryGoal ||
+      calorieTarget !== null ||
+      proteinTarget !== null ||
+      fatsTarget !== null ||
+      carbsTarget !== null
+    ) {
+      goals = {
+        primary_goal: primaryGoal || null,
+        calorie_target_kcal: calorieTarget,
+        protein_target_g: proteinTarget,
+        fats_target_g: fatsTarget,
+        carbohydrates_target_g: carbsTarget,
+      };
+      Object.keys(goals).forEach((k) => {
+        if (goals[k] === null) delete goals[k];
+      });
+      if (Object.keys(goals).length === 0) goals = null;
+    }
+
+    // --- current_consumption ---
+    const caloriesConsumed = numOrZero(document.getElementById("caloriesConsumed")?.value);
+    const proteinConsumed = numOrZero(document.getElementById("proteinConsumed")?.value);
+    const fatsConsumed = numOrZero(document.getElementById("fatsConsumed")?.value);
+    const carbsConsumed = numOrZero(document.getElementById("carbsConsumed")?.value);
+
+    let current_consumption = null;
+    if (
+      caloriesConsumed !== null ||
+      proteinConsumed !== null ||
+      fatsConsumed !== null ||
+      carbsConsumed !== null
+    ) {
+      current_consumption = {
+        calories_kcal: caloriesConsumed,
+        protein_g: proteinConsumed,
+        fats_g: fatsConsumed,
+        carbohydrates_g: carbsConsumed,
+      };
+      Object.keys(current_consumption).forEach((k) => {
+        if (current_consumption[k] === null) delete current_consumption[k];
+      });
+      if (Object.keys(current_consumption).length === 0) current_consumption = null;
+    }
+
+    // --- remaining_nutrients ---
+    const caloriesRemaining = numOrZero(document.getElementById("caloriesRemaining")?.value);
+    const proteinRemaining = numOrZero(document.getElementById("proteinRemaining")?.value);
+    const fatsRemaining = numOrZero(document.getElementById("fatsRemaining")?.value);
+    const carbsRemaining = numOrZero(document.getElementById("carbsRemaining")?.value);
+
+    let remaining_nutrients = null;
+    if (
+      caloriesRemaining !== null ||
+      proteinRemaining !== null ||
+      fatsRemaining !== null ||
+      carbsRemaining !== null
+    ) {
+      remaining_nutrients = {
+        calories_kcal: caloriesRemaining,
+        protein_g: proteinRemaining,
+        fats_g: fatsRemaining,
+        carbohydrates_g: carbsRemaining,
+      };
+      Object.keys(remaining_nutrients).forEach((k) => {
+        if (remaining_nutrients[k] === null) delete remaining_nutrients[k];
+      });
+      if (Object.keys(remaining_nutrients).length === 0) remaining_nutrients = null;
+    }
+
+    // --- food_preferences ---
+    const preferred = parseList(document.getElementById("preferredFoods")?.value || "");
+    let food_preferences = null;
+    if (preferred.length) {
+      food_preferences = { preferred_foods: preferred };
+    }
+
+    // --- food_restrictions ---
+    const avoided = parseList(document.getElementById("avoidedFoods")?.value || "");
+    const unavailable = parseList(document.getElementById("unavailableFoods")?.value || "");
+    const allergies = parseList(document.getElementById("allergies")?.value || "");
+    let food_restrictions = null;
+    if (avoided.length || unavailable.length || allergies.length) {
+      food_restrictions = {
+        avoided_foods: avoided,
+        unavailable_foods: unavailable,
+        allergies: allergies,
       };
     }
 
-    const contextParts = {
+    const context = {
       user_profile,
       goals,
       current_consumption,
       remaining_nutrients,
-      preferences,
-      restrictions,
+      food_preferences,
+      food_restrictions,
     };
 
-    const hasContext = Object.values(contextParts).some((v) => v !== null);
-    const nutritional_context = hasContext ? contextParts : null;
+    const hasAny = Object.values(context).some((v) => v !== null);
+    return hasAny ? context : null;
+  }
 
+  function buildPayload() {
+    const message = messageInput?.value.trim() || "";
     return {
       message,
-      session_id: currentSessionId || null,
-      nutritional_context,
+      session_id: currentSessionId,
+      nutritional_context: buildNutritionalContext(),
     };
   }
 
@@ -210,21 +285,6 @@
     if (stateError) stateError.hidden = true;
   }
 
-  function showHistoryLoading() {
-    if (stateEmpty) stateEmpty.hidden = true;
-    if (messagesList) messagesList.hidden = true;
-    if (stateLoading) stateLoading.hidden = false;
-    if (stateError) stateError.hidden = true;
-  }
-
-  function showHistoryError(message) {
-    if (stateEmpty) stateEmpty.hidden = true;
-    if (messagesList) messagesList.hidden = true;
-    if (stateLoading) stateLoading.hidden = true;
-    if (stateError) stateError.hidden = false;
-    if (errorMessage) errorMessage.textContent = message;
-  }
-
   function setLoading(isLoading) {
     if (btnSubmit) {
       btnSubmit.disabled = isLoading;
@@ -234,28 +294,13 @@
     if (isLoading && stateError) stateError.hidden = true;
   }
 
-  function updateSessionUI() {
-    if (!sessionBadge) return;
-
-    if (currentSessionId) {
-      const short = currentSessionId.slice(0, 8) + "…";
-      sessionBadge.textContent = short;
-      sessionBadge.title = currentSessionId;
-      if (btnClearSession) btnClearSession.disabled = false;
-    } else {
-      sessionBadge.textContent = "Sin sesión";
-      sessionBadge.title = "";
-      if (btnClearSession) btnClearSession.disabled = true;
-    }
-  }
-
   // ---------- Message rendering ----------
   function appendMessage(role, content, options = {}) {
     showChat();
 
     const { imageDataUrl = null, visionResult = null } = options;
-
     conversation.push({ role, content, imageDataUrl, visionResult });
+    persistChatHistory();
 
     const row = document.createElement("div");
     row.className = `kora-msg kora-msg--${role}`;
@@ -284,7 +329,7 @@
     }
 
     if (role === "assistant") {
-      if (visionResult) {
+      if (visionResult && typeof visionResult === "object") {
         bubble.appendChild(renderVisionResult(visionResult));
       }
       if (content) {
@@ -312,22 +357,24 @@
     });
   }
 
+  /**
+   * Visión: solo clasificación (food + score SVM). No macros.
+   */
   function renderVisionResult(result) {
     const card = document.createElement("div");
     card.className = "kora-vision-card";
 
     const status = result.status || "error";
     const success = result.success === true;
-    const predictions = Array.isArray(result.predictions)
-      ? result.predictions
-      : [];
+    const predictions = Array.isArray(result.predictions) ? result.predictions : [];
     const message = result.message || "";
+    const errorCode = result.error_code || null;
 
     let titleText = "Análisis de imagen";
     let statusClass = "kora-vision-card__status--error";
 
     if (status === "identified" && success && predictions.length) {
-      titleText = "Alimentos identificados";
+      titleText = "Clasificación de alimentos";
       statusClass = "kora-vision-card__status--ok";
     } else if (status === "uncertain") {
       titleText = "Identificación incierta";
@@ -340,8 +387,8 @@
     const header = document.createElement("div");
     header.className = "kora-vision-card__header";
     header.innerHTML = `
-      <span class="kora-vision-card__title">${titleText}</span>
-      <span class="kora-vision-card__status ${statusClass}">${status}</span>
+      <span class="kora-vision-card__title">${escapeHtml(titleText)}</span>
+      <span class="kora-vision-card__status ${statusClass}">${escapeHtml(status)}</span>
     `;
     card.appendChild(header);
 
@@ -352,6 +399,13 @@
       card.appendChild(msgEl);
     }
 
+    if (errorCode) {
+      const codeEl = document.createElement("p");
+      codeEl.className = "kora-vision-card__message";
+      codeEl.textContent = `Código: ${errorCode}`;
+      card.appendChild(codeEl);
+    }
+
     if (predictions.length) {
       const list = document.createElement("ul");
       list.className = "kora-vision-card__list";
@@ -360,8 +414,7 @@
         const li = document.createElement("li");
         const food = p.food || "Desconocido";
         const score = typeof p.score === "number" ? p.score : null;
-        const scoreLabel =
-          score !== null ? `puntuación relativa: ${score.toFixed(3)}` : "";
+        const scoreLabel = score !== null ? `score SVM: ${score.toFixed(3)}` : "";
 
         li.innerHTML = `<strong>${escapeHtml(food)}</strong>${
           scoreLabel
@@ -375,269 +428,84 @@
 
       const note = document.createElement("p");
       note.className = "kora-vision-card__note";
-      note.textContent =
-        "Las puntuaciones son valores relativos del modelo (SVM), no porcentajes de certeza calibrada.";
+      note.innerHTML =
+        "Esto es una <strong>clasificación</strong> del modelo de visión (no detección completa de ingredientes). " +
+        "El score es un valor de decisión SVM, no un porcentaje de certeza. " +
+        "La visión <strong>no devuelve</strong> calorías, proteínas, carbohidratos ni grasas. " +
+        "La explicación nutricional (si existe) está en la respuesta de texto de Kora debajo.";
       card.appendChild(note);
     } else if (status !== "identified") {
       const empty = document.createElement("p");
       empty.className = "kora-vision-card__empty";
       empty.textContent =
-        "No se detectaron alimentos con suficiente confianza, o el análisis falló. Puedes probar con otra fotografía más clara o en mejor iluminación.";
+        "No se detectaron alimentos con suficiente confianza, o el análisis falló. Prueba con otra fotografía más clara o con mejor iluminación.";
       card.appendChild(empty);
     }
 
     return card;
   }
 
+  // ---------- Historial visual local (un solo usuario) ----------
+  function persistChatHistory() {
+    try {
+      // Guardamos solo texto (sin dataURLs grandes) para no saturar localStorage
+      const slim = conversation.map((m) => ({
+        role: m.role,
+        content: m.content,
+        hasImage: !!m.imageDataUrl,
+        visionResult: m.visionResult || null,
+      }));
+      localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(slim));
+    } catch (_) {}
+  }
+
+  function loadChatHistory() {
+    try {
+      const raw = localStorage.getItem(CHAT_HISTORY_KEY);
+      if (!raw) return;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list) || !list.length) return;
+
+      conversation = [];
+      if (messagesList) messagesList.innerHTML = "";
+
+      list.forEach((msg) => {
+        appendMessage(msg.role, msg.content || "", {
+          visionResult: msg.visionResult || null,
+        });
+      });
+      showChat();
+    } catch (_) {}
+  }
+
   function clearConversation() {
     conversation = [];
     if (messagesList) messagesList.innerHTML = "";
+    try {
+      localStorage.removeItem(CHAT_HISTORY_KEY);
+    } catch (_) {}
     showEmpty();
   }
 
-  // ---------- Auth (opcional: solo para historial persistente) ----------
-  function getCurrentUserId() {
-    return localStorage.getItem(USER_ID_STORAGE_KEY);
-  }
-
-  function isUserLoggedIn() {
-    return !!getCurrentUserId();
-  }
-
-  function updateAuthUI() {
-    const btn = document.getElementById("btnOpenLogin");
-    if (!btn) return;
-
-    if (isUserLoggedIn()) {
-      const name =
-        localStorage.getItem(USER_NAME_STORAGE_KEY) ||
-        localStorage.getItem(USER_EMAIL_STORAGE_KEY) ||
-        "Sesión activa";
-      btn.textContent = "Cerrar sesión";
-      btn.title = name;
-      btn.classList.add("is-logged-in");
-    } else {
-      btn.textContent = "Iniciar sesión";
-      btn.title = "";
-      btn.classList.remove("is-logged-in");
-    }
-  }
-
-  // ---------- Conversation history (management API) ----------
-  async function createConversation(firstMessage) {
-    const userId = getCurrentUserId();
-
-    if (!userId) {
-      throw new Error("No se encontró el identificador del usuario.");
-    }
-
-    const title = firstMessage.trim().substring(0, 60) || "Nueva conversación";
-
-    const res = await fetch(CONVERSATIONS_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        user_id: userId,
-        title: title,
-      }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || data.detail || `Error HTTP ${res.status}`);
-    }
-
-    currentConversationId = data.id;
-
-    return data;
-  }
-
-  async function sendMessageToManagement(message) {
-    const userId = getCurrentUserId();
-
-    if (!userId) {
-      throw new Error("No se encontró el identificador del usuario.");
-    }
-
-    if (!currentConversationId) {
-      await createConversation(message);
-    }
-
-    const url = `${CONVERSATIONS_URL}${encodeURIComponent(currentConversationId)}/messages/`;
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        user_id: userId,
-        message: message,
-      }),
-    });
-
-    let data = null;
-
-    try {
-      data = await res.json();
-    } catch (_) {}
-
-    if (!res.ok) {
-      const detail = data?.error || data?.detail || `Error HTTP ${res.status}`;
-
-      throw new Error(detail);
-    }
-
-    return data;
-  }
-
-  function renderConversations(conversations) {
+  function renderRecentPlaceholder() {
     if (!recentChats) return;
-
     recentChats.innerHTML = "";
-
-    if (!conversations.length) {
-      const emptyMessage = document.createElement("p");
-      emptyMessage.className = "kora-sidebar__empty";
-      emptyMessage.textContent = "No hay conversaciones disponibles.";
-      recentChats.appendChild(emptyMessage);
-      return;
-    }
-
-    conversations.forEach((item) => {
-      const button = document.createElement("button");
-
-      button.type = "button";
-      button.className = "kora-recent-item";
-      button.textContent = item.title || "Nueva conversación";
-      button.dataset.conversationId = item.id;
-
-      if (item.id === currentConversationId) {
-        button.classList.add("is-active");
-      }
-
-      button.addEventListener("click", async () => {
-        currentConversationId = item.id;
-
-        recentChats.querySelectorAll(".kora-recent-item").forEach((el) => {
-          el.classList.remove("is-active");
-        });
-
-        button.classList.add("is-active");
-
-        const userId = getCurrentUserId();
-
-        if (!userId) return;
-
-        showHistoryLoading();
-
-        try {
-          const history = await loadConversationHistory(
-            userId,
-            currentConversationId,
-          );
-
-          renderConversationMessages(history.messages || []);
-        } catch (err) {
-          console.error("Failed to load conversation history:", err);
-
-          showHistoryError(
-            "No se pudo cargar el historial. Verifica svc-management.",
-          );
-        }
-      });
-
-      recentChats.appendChild(button);
-    });
+    const p = document.createElement("p");
+    p.className = "kora-sidebar__empty";
+    p.textContent =
+      "Historial visual de esta sesión (un solo usuario). Usa «Chat nuevo» para limpiar la conversación.";
+    recentChats.appendChild(p);
   }
 
-  function renderConversationMessages(messages) {
-    conversation = [];
-
-    if (messagesList) {
-      messagesList.innerHTML = "";
-    }
-
-    if (!messages.length) {
-      showEmpty();
-      return;
-    }
-
-    messages.forEach((msg) => {
-      appendMessage(msg.role, msg.content);
-    });
-
-    showChat();
-  }
-
-  async function loadConversations(userId) {
-    if (!userId) return [];
-
-    const url = `${CONVERSATIONS_URL}?user_id=${encodeURIComponent(userId)}`;
-
-    const res = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || data.detail || `Error HTTP ${res.status}`);
-    }
-
-    return Array.isArray(data) ? data : [];
-  }
-
-  async function loadConversationHistory(userId, conversationId) {
-    if (!userId || !conversationId) return null;
-
-    const url =
-      `${CONVERSATIONS_URL}${encodeURIComponent(conversationId)}/history/` +
-      `?user_id=${encodeURIComponent(userId)}`;
-
-    const res = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || data.detail || `Error HTTP ${res.status}`);
-    }
-
-    return data;
-  }
-
-  async function refreshConversations() {
-    const userId = getCurrentUserId();
-
-    if (!userId) return;
-
-    const conversations = await loadConversations(userId);
-    renderConversations(conversations);
-  }
-
-  /**
-   * Llamada directa a svc-agent (FormData).
-   * Es el mismo camino que ya te funcionaba para texto e imágenes.
-   */
+  // ---------- Llamada al agente (FormData) ----------
   async function queryAgentDirect(payload, imageMeta) {
-    let body = new FormData();
+    const body = new FormData();
 
     body.append("message", payload.message || "");
-    body.append("session_id", payload.session_id || "");
+    // Siempre el mismo session_id persistente
+    body.append("session_id", currentSessionId || "");
 
+    // NutritionalContext como JSON string (contrato Form del backend)
     body.append(
       "nutritional_context",
       payload.nutritional_context
@@ -653,8 +521,6 @@
       );
     }
 
-    console.log([...body.entries()]);
-
     const res = await fetch(QUERY_URL, {
       method: "POST",
       headers: {
@@ -663,12 +529,25 @@
       body,
     });
 
-    const data = await res.json();
+    let data;
+    try {
+      data = await res.json();
+    } catch (_) {
+      throw new Error(
+        `Respuesta no válida del agente (HTTP ${res.status}). ¿Está corriendo svc-agent en ${AGENT_API_BASE}?`,
+      );
+    }
 
     if (!res.ok) {
-      throw new Error(
-        data.detail || data.message || `Error HTTP ${res.status}`,
-      );
+      let detail = data.detail || data.message || `Error HTTP ${res.status}`;
+      if (Array.isArray(detail)) {
+        detail = detail
+          .map((e) =>
+            e.msg ? `${(e.loc || []).join(".")}: ${e.msg}` : JSON.stringify(e),
+          )
+          .join("; ");
+      }
+      throw new Error(String(detail));
     }
 
     return data;
@@ -681,62 +560,29 @@
     lastPayload = payload;
     lastImage = imageMeta;
 
-    if (!isRetry) {
-      appendMessage("user", payload.message, {
-        imageDataUrl: imageMeta ? imageMeta.dataUrl : null,
-      });
+    appendMessage("user", payload.message, {
+      imageDataUrl: imageMeta ? imageMeta.dataUrl : null,
+    });
 
-      if (messageInput) {
-        messageInput.value = "";
-        autoResize();
-      }
+    if (messageInput) {
+      messageInput.value = "";
+      autoResize();
+    }
 
-      if (imageMeta && window.clearSelectedImage) {
-        window.clearSelectedImage();
-      }
+    if (imageMeta && window.clearSelectedImage) {
+      window.clearSelectedImage();
     }
 
     try {
-      // 1) Imágenes: siempre directo a svc-agent (como antes).
-      // 2) Texto SIN user_id: directo a svc-agent (como el archivo que te funcionaba).
-      // 3) Texto CON user_id: management (guarda historial). Si falla, fallback a agent.
-      const hasImage = !!imageMeta?.file;
-      const userId = getCurrentUserId();
-      const useManagement = !hasImage && !!userId;
-
-      if (useManagement) {
-        try {
-          const data = await sendMessageToManagement(payload.message);
-          const assistantContent = data.assistant_message?.content || "";
-          const assistantMessage = data.assistant_message;
-
-          if (assistantMessage) {
-            appendMessage("assistant", assistantContent);
-          } else {
-            throw new Error(
-              "svc-management no devolvió la respuesta del agente.",
-            );
-          }
-
-          await refreshConversations();
-
-          lastPayload = null;
-          lastImage = null;
-          return;
-        } catch (mgmtErr) {
-          // Fallback: si management falla (p.ej. agent_client con JSON),
-          // no bloqueamos el chat: usamos el agent directo.
-          console.warn("Management falló; usando svc-agent directo:", mgmtErr);
-        }
-      }
-
-      // Ruta directa a agent (imágenes, sin login, o fallback)
       const data = await queryAgentDirect(payload, imageMeta);
-
       const text = data.response ?? "";
 
+      // Si el backend devuelve session_id, lo conservamos (no generamos uno nuevo)
       if (data.session_id) {
         currentSessionId = data.session_id;
+        try {
+          localStorage.setItem(SESSION_ID_KEY, currentSessionId);
+        } catch (_) {}
         updateSessionUI();
       }
 
@@ -748,25 +594,24 @@
 
       lastPayload = null;
       lastImage = null;
-
-      if (window.clearSelectedImage) {
-        window.clearSelectedImage();
-      }
     } catch (err) {
       console.error("Error sending message:", err);
 
-      const msg =
+      let msg =
         err.name === "TypeError"
-          ? "No se pudo conectar con los servicios de Kora AI. Verifica que estén funcionando."
+          ? `No se pudo conectar con svc-agent (${AGENT_API_BASE}). Verifica que esté en marcha y que el frontend se sirva desde http://localhost:5500 (CORS).`
           : err.message || "Error desconocido.";
 
-      if (errorMessage) {
-        errorMessage.textContent = msg;
+      if (
+        String(msg).includes("422") ||
+        String(msg).toLowerCase().includes("unprocessable")
+      ) {
+        msg +=
+          " (El backend espera Form/File. Esta versión envía FormData + nutritional_context JSON.)";
       }
 
-      if (stateError) {
-        stateError.hidden = false;
-      }
+      if (errorMessage) errorMessage.textContent = msg;
+      if (stateError) stateError.hidden = false;
     } finally {
       setLoading(false);
     }
@@ -793,12 +638,8 @@
         return;
       }
 
-      // Ya NO se bloquea el chat sin login: el texto va al agent directo.
-      // Login solo habilita historial persistente en management.
-
       if (!payload.message && hasImage) {
-        payload.message =
-          "Analiza los alimentos visibles en esta fotografía e identifica qué contiene, con sus niveles de confianza.";
+        payload.message = DEFAULT_IMAGE_MESSAGE;
       }
 
       let imageMeta = null;
@@ -833,38 +674,11 @@
     });
   }
 
-  if (btnClearSession) {
-    btnClearSession.addEventListener("click", async () => {
-      if (!currentSessionId) return;
-      try {
-        await fetch(
-          `${AGENT_API_BASE}/agent/memory/${encodeURIComponent(currentSessionId)}`,
-          { method: "DELETE" },
-        );
-      } catch (_) {}
-      currentSessionId = null;
-      updateSessionUI();
-      clearConversation();
-    });
-  }
-
   if (btnNewChat) {
     btnNewChat.addEventListener("click", () => {
-      currentSessionId = null;
-      currentConversationId = null;
-
-      updateSessionUI();
+      // Misma sesión persistente; solo limpia la conversación visual
       clearConversation();
-
-      if (recentChats) {
-        recentChats.querySelectorAll(".kora-recent-item").forEach((el) => {
-          el.classList.remove("is-active");
-        });
-      }
-
-      if (messageInput) {
-        messageInput.focus();
-      }
+      if (messageInput) messageInput.focus();
     });
   }
 
@@ -882,7 +696,8 @@
   function autoResize() {
     if (!messageInput) return;
     messageInput.style.height = "auto";
-    messageInput.style.height = Math.min(messageInput.scrollHeight, 160) + "px";
+    messageInput.style.height =
+      Math.min(messageInput.scrollHeight, 160) + "px";
   }
 
   if (messageInput) {
@@ -895,7 +710,7 @@
     });
   }
 
-  // Sidebar collapse
+  // Sidebar
   const btnCollapse = document.getElementById("btnCollapseSidebar");
   const btnOpenSidebar = document.getElementById("btnOpenSidebar");
   const sidebar = document.getElementById("sidebar");
@@ -914,62 +729,7 @@
   // ---------- Init ----------
   loadContextFromStorage();
   updateSessionUI();
-  updateAuthUI();
-  showEmpty();
-
-  window.addEventListener("kora:user-logged-in", (event) => {
-    updateAuthUI();
-    currentConversationId = null;
-    clearConversation();
-
-    const list = event.detail?.conversations;
-    if (Array.isArray(list)) {
-      renderConversations(list);
-    } else {
-      refreshConversations().catch((err) => {
-        console.error("Failed to load conversations after login:", err);
-      });
-    }
-  });
-
-  window.addEventListener("kora:user-logged-out", () => {
-    updateAuthUI();
-    currentConversationId = null;
-    currentSessionId = null;
-    updateSessionUI();
-    clearConversation();
-    if (recentChats) {
-      recentChats.innerHTML = "";
-      const emptyMessage = document.createElement("p");
-      emptyMessage.className = "kora-sidebar__empty";
-      emptyMessage.textContent =
-        "Inicia sesión para ver el historial guardado (opcional).";
-      recentChats.appendChild(emptyMessage);
-    }
-  });
-
-  const currentUserId = getCurrentUserId();
-
-  if (currentUserId) {
-    refreshConversations().catch((err) => {
-      console.error("Failed to load conversations:", err);
-
-      if (recentChats) {
-        recentChats.innerHTML = "";
-
-        const errorItem = document.createElement("p");
-        errorItem.className = "kora-sidebar__empty";
-        errorItem.textContent = "No se pudieron cargar las conversaciones.";
-
-        recentChats.appendChild(errorItem);
-      }
-    });
-  } else if (recentChats) {
-    recentChats.innerHTML = "";
-    const emptyMessage = document.createElement("p");
-    emptyMessage.className = "kora-sidebar__empty";
-    emptyMessage.textContent =
-      "Inicia sesión para ver el historial guardado (opcional).";
-    recentChats.appendChild(emptyMessage);
-  }
+  renderRecentPlaceholder();
+  loadChatHistory();
+  if (!conversation.length) showEmpty();
 })();

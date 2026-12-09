@@ -1,12 +1,50 @@
 <div class="kora-context-card">
   <div class="kora-context-card__head">
-    <h1 class="kora-context-card__title">Contexto Nutricional</h1>
+    <h1 class="kora-context-card__title">Perfil nutricional</h1>
     <p class="kora-context-card__desc">
-      Completa los datos que desees. Se guardan en este navegador y se envían automáticamente con cada pregunta al agente.
+      Completa los datos que desees. Al guardar se envían a
+      <code>POST /agent/context?session_id=…</code> en el formato <code>NutritionalContext</code>
+      para que Kora los use en esta sesión. También se guardan en el navegador.
     </p>
   </div>
 
   <form id="contextForm" class="kora-form" novalidate>
+
+    <fieldset class="kora-fieldset">
+      <legend class="kora-fieldset__legend">Perfil del usuario</legend>
+      <div class="kora-grid kora-grid--3">
+        <div class="kora-field">
+          <label for="age" class="kora-field__label">Edad</label>
+          <input type="number" id="age" name="age" class="kora-field__input" min="1" max="120" step="1" placeholder="22" />
+        </div>
+        <div class="kora-field">
+          <label for="sex" class="kora-field__label">Sexo</label>
+          <select id="sex" name="sex" class="kora-field__input">
+            <option value="">—</option>
+            <option value="male">Masculino</option>
+            <option value="female">Femenino</option>
+          </select>
+        </div>
+        <div class="kora-field">
+          <label for="activityLevel" class="kora-field__label">Nivel de actividad</label>
+          <select id="activityLevel" name="activityLevel" class="kora-field__input">
+            <option value="">—</option>
+            <option value="sedentary">Sedentario</option>
+            <option value="low">Bajo</option>
+            <option value="moderate">Moderado</option>
+            <option value="active">Activo</option>
+          </select>
+        </div>
+        <div class="kora-field">
+          <label for="weightKg" class="kora-field__label">Peso (kg)</label>
+          <input type="number" id="weightKg" name="weightKg" class="kora-field__input" min="1" step="0.1" placeholder="72.5" />
+        </div>
+        <div class="kora-field">
+          <label for="heightCm" class="kora-field__label">Altura (cm)</label>
+          <input type="number" id="heightCm" name="heightCm" class="kora-field__input" min="1" step="0.1" placeholder="175" />
+        </div>
+      </div>
+    </fieldset>
 
     <fieldset class="kora-fieldset">
       <legend class="kora-fieldset__legend">Objetivos</legend>
@@ -22,11 +60,19 @@
         </div>
         <div class="kora-field">
           <label for="calorieTarget" class="kora-field__label">Calorías objetivo (kcal)</label>
-          <input type="number" id="calorieTarget" name="calorieTarget" class="kora-field__input" min="1" step="1" placeholder="2000" />
+          <input type="number" id="calorieTarget" name="calorieTarget" class="kora-field__input" min="1" step="1" placeholder="2600" />
         </div>
         <div class="kora-field">
           <label for="proteinTarget" class="kora-field__label">Proteína objetivo (g)</label>
-          <input type="number" id="proteinTarget" name="proteinTarget" class="kora-field__input" min="1" step="0.1" placeholder="120" />
+          <input type="number" id="proteinTarget" name="proteinTarget" class="kora-field__input" min="1" step="0.1" placeholder="150" />
+        </div>
+        <div class="kora-field">
+          <label for="fatsTarget" class="kora-field__label">Grasas objetivo (g)</label>
+          <input type="number" id="fatsTarget" name="fatsTarget" class="kora-field__input" min="1" step="0.1" placeholder="75" />
+        </div>
+        <div class="kora-field">
+          <label for="carbsTarget" class="kora-field__label">Carbohidratos objetivo (g)</label>
+          <input type="number" id="carbsTarget" name="carbsTarget" class="kora-field__input" min="1" step="0.1" placeholder="325" />
         </div>
       </div>
     </fieldset>
@@ -36,11 +82,19 @@
       <div class="kora-grid kora-grid--2">
         <div class="kora-field">
           <label for="caloriesConsumed" class="kora-field__label">Calorías consumidas (kcal)</label>
-          <input type="number" id="caloriesConsumed" name="caloriesConsumed" class="kora-field__input" min="0" step="1" placeholder="1550" />
+          <input type="number" id="caloriesConsumed" name="caloriesConsumed" class="kora-field__input" min="0" step="1" placeholder="1200" />
         </div>
         <div class="kora-field">
           <label for="proteinConsumed" class="kora-field__label">Proteína consumida (g)</label>
-          <input type="number" id="proteinConsumed" name="proteinConsumed" class="kora-field__input" min="0" step="0.1" placeholder="75" />
+          <input type="number" id="proteinConsumed" name="proteinConsumed" class="kora-field__input" min="0" step="0.1" placeholder="65" />
+        </div>
+        <div class="kora-field">
+          <label for="fatsConsumed" class="kora-field__label">Grasas consumidas (g)</label>
+          <input type="number" id="fatsConsumed" name="fatsConsumed" class="kora-field__input" min="0" step="0.1" placeholder="35" />
+        </div>
+        <div class="kora-field">
+          <label for="carbsConsumed" class="kora-field__label">Carbohidratos consumidos (g)</label>
+          <input type="number" id="carbsConsumed" name="carbsConsumed" class="kora-field__input" min="0" step="0.1" placeholder="140" />
         </div>
       </div>
     </fieldset>
@@ -50,70 +104,58 @@
       <div class="kora-grid kora-grid--2">
         <div class="kora-field">
           <label for="caloriesRemaining" class="kora-field__label">Calorías restantes (kcal)</label>
-          <input type="number" id="caloriesRemaining" name="caloriesRemaining" class="kora-field__input" min="0" step="1" placeholder="450" />
+          <input type="number" id="caloriesRemaining" name="caloriesRemaining" class="kora-field__input" min="0" step="1" placeholder="1400" />
         </div>
         <div class="kora-field">
           <label for="proteinRemaining" class="kora-field__label">Proteína restante (g)</label>
-          <input type="number" id="proteinRemaining" name="proteinRemaining" class="kora-field__input" min="0" step="0.1" placeholder="45" />
+          <input type="number" id="proteinRemaining" name="proteinRemaining" class="kora-field__input" min="0" step="0.1" placeholder="85" />
+        </div>
+        <div class="kora-field">
+          <label for="fatsRemaining" class="kora-field__label">Grasas restantes (g)</label>
+          <input type="number" id="fatsRemaining" name="fatsRemaining" class="kora-field__input" min="0" step="0.1" placeholder="40" />
+        </div>
+        <div class="kora-field">
+          <label for="carbsRemaining" class="kora-field__label">Carbohidratos restantes (g)</label>
+          <input type="number" id="carbsRemaining" name="carbsRemaining" class="kora-field__input" min="0" step="0.1" placeholder="185" />
         </div>
       </div>
     </fieldset>
 
     <fieldset class="kora-fieldset">
-      <legend class="kora-fieldset__legend">Preferencias y restricciones</legend>
-      <div class="kora-grid kora-grid--2">
+      <legend class="kora-fieldset__legend">Preferencias alimentarias</legend>
+      <div class="kora-grid kora-grid--1">
         <div class="kora-field">
           <label for="preferredFoods" class="kora-field__label">Alimentos preferidos</label>
-          <input type="text" id="preferredFoods" name="preferredFoods" class="kora-field__input" placeholder="pollo, arroz, verduras" />
+          <input type="text" id="preferredFoods" name="preferredFoods" class="kora-field__input" placeholder="chicken, rice, oatmeal" />
           <p class="kora-field__hint">Separados por comas</p>
         </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="kora-fieldset">
+      <legend class="kora-fieldset__legend">Restricciones</legend>
+      <div class="kora-grid kora-grid--2">
         <div class="kora-field">
           <label for="avoidedFoods" class="kora-field__label">Alimentos evitados</label>
-          <input type="text" id="avoidedFoods" name="avoidedFoods" class="kora-field__input" placeholder="pescado, mariscos" />
+          <input type="text" id="avoidedFoods" name="avoidedFoods" class="kora-field__input" placeholder="broccoli" />
           <p class="kora-field__hint">Separados por comas</p>
         </div>
         <div class="kora-field">
           <label for="allergies" class="kora-field__label">Alergias</label>
-          <input type="text" id="allergies" name="allergies" class="kora-field__input" placeholder="gluten, lactosa" />
+          <input type="text" id="allergies" name="allergies" class="kora-field__input" placeholder="peanuts" />
           <p class="kora-field__hint">Separados por comas</p>
         </div>
         <div class="kora-field">
           <label for="unavailableFoods" class="kora-field__label">Alimentos no disponibles</label>
-          <input type="text" id="unavailableFoods" name="unavailableFoods" class="kora-field__input" placeholder="salmón, quinoa" />
+          <input type="text" id="unavailableFoods" name="unavailableFoods" class="kora-field__input" placeholder="salmon" />
           <p class="kora-field__hint">Separados por comas</p>
-        </div>
-      </div>
-    </fieldset>
-
-    <fieldset class="kora-fieldset">
-      <legend class="kora-fieldset__legend">Perfil del usuario</legend>
-      <div class="kora-grid kora-grid--4">
-        <div class="kora-field">
-          <label for="age" class="kora-field__label">Edad</label>
-          <input type="number" id="age" name="age" class="kora-field__input" min="1" max="120" step="1" placeholder="28" />
-        </div>
-        <div class="kora-field">
-          <label for="sex" class="kora-field__label">Sexo</label>
-          <select id="sex" name="sex" class="kora-field__input">
-            <option value="">—</option>
-            <option value="male">Masculino</option>
-            <option value="female">Femenino</option>
-          </select>
-        </div>
-        <div class="kora-field">
-          <label for="weightKg" class="kora-field__label">Peso (kg)</label>
-          <input type="number" id="weightKg" name="weightKg" class="kora-field__input" min="1" step="0.1" placeholder="72" />
-        </div>
-        <div class="kora-field">
-          <label for="heightCm" class="kora-field__label">Altura (cm)</label>
-          <input type="number" id="heightCm" name="heightCm" class="kora-field__input" min="1" step="0.1" placeholder="175" />
         </div>
       </div>
     </fieldset>
 
     <div class="kora-form__actions">
       <button type="button" id="btnSaveContext" class="kora-btn kora-btn--primary">
-        Guardar contexto
+        Guardar perfil
       </button>
       <button type="button" id="btnFillExample" class="kora-btn kora-btn--ghost">
         Cargar ejemplo

@@ -13,6 +13,9 @@ from app.ai_module.memory_manager.memory_tester import MemoryTester
 
 from app.context_module.nutritional_profile.models import NutritionalContext
 
+from app.context_module.context_db.connection_pool import pool
+from app.context_module.context_db.queries.create.secondary_queries.insertion import create_session
+
 from app.toolbox_module.vision_tools.tool_functions_vision import IMAGE_DICT
 
 app = FastAPI(
@@ -59,6 +62,8 @@ async def query_agent(
 
     # Inicializar o recuperar sesión
     current_session_id = session_id or str(uuid.uuid4())
+    with pool.connection() as conn:
+        create_session(conn, current_session_id)
 
     if general_agent is None:
         general_agent = await GeneralAgent.create(current_session_id)
