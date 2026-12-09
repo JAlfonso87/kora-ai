@@ -36,5 +36,5 @@ def food_context_enforcer(manager: FoodContextManager, session_id: str, messages
         """)
     ])
 
-    result = Tools.update_food_context(context, update)
+    result = Tools.update_food_context(session_id, context, update)
     manager.save_context(session_id, result)

@@ -8,7 +8,6 @@ from app.context_module.food_profile.models import FoodContext
 from app.context_module.food_profile.models import Meal
 from app.toolbox_module.planner_tools.models.input_models_planner import MealRegistrationInput, GoalArchtypeInput
 
-
 class PlannerTools():
     def register_new_meal(nutritional_context: NutritionalContext, food_context: FoodContext, args: MealRegistrationInput):
         meal_translator = StructurerAgent(Meal)

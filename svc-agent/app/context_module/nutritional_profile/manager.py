@@ -22,7 +22,7 @@ class NutritionalContextManager:
             else:
                 self.contexts[session_id] = get_nutritional_context(session_day_id)
 
-            print(f"CURRENT CONTEXT: {self.contexts[session_id]}")
+            print(f"CURRENT NUTRITIONAL CONTEXT: {self.contexts[session_id]}")
 
         return self.contexts[session_id]
 

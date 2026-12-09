@@ -49,6 +49,7 @@ class Tools():
         return context
 
     def update_food_context(
+        session_id: str,
         context: FoodContext,
         update: FoodContextUpdate
     ) -> FoodContext:
@@ -61,6 +62,8 @@ class Tools():
                 context.meals = []
 
             context.meals.extend(update.meals)
+
+        fctx(session_id, context)    
 
         print(f"\nfunction: 'update_food_context' ")
         print(f"returning: {context}")
