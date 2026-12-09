@@ -36,5 +36,5 @@ def context_enforcer(manager: NutritionalContextManager, session_id: str, messag
         """)
     ])
 
-    result = Tools.update_nutritional_context(context, update, consumption_update, goal_update)
+    result = Tools.update_nutritional_context(session_id, context, update, consumption_update, goal_update)
     manager.save_context(session_id, result)
