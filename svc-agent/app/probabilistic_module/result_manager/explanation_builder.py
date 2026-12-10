@@ -10,6 +10,7 @@ def _build_explanation(
     safety_block: bool,
     safety_reason: Optional[str],
 ) -> str:
+    
     evidence_text = (
         ", ".join(applied)
         if applied

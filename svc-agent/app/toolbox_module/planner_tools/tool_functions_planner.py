@@ -1,33 +1,17 @@
-
 from langchain_core.messages import SystemMessage, HumanMessage
 
 from app.ai_module.agents.structurer.structurer_agent import StructurerAgent
 
-from app.context_module.nutritional_profile.models import (
-    NutritionalContext,
-    Goals
-)
-from app.context_module.food_profile.models import (
-    FoodContext,
-    Meal
-)
-
-from app.toolbox_module.planner_tools.models.input_models_planner import (
-    MealRegistrationInput,
-    GoalArchtypeInput
-)
-
+from app.context_module.nutritional_profile.models import NutritionalContext, Goals
+from app.context_module.food_profile.models import FoodContext, Meal
 from app.context_module.food_profile.manager import FoodContextManager
-from app.context_module.nutritional_profile.manager import (
-    NutritionalContextManager
-)
-
+from app.context_module.nutritional_profile.manager import NutritionalContextManager
 from app.context_module.nutritional_profile.enforcer import context_enforcer
 from app.context_module.food_profile.enforcer import food_context_enforcer
 
-from app.toolbox_module.general_tools.models.output_models_general import (
-    SubAgentToolResponse
-)
+from app.toolbox_module.planner_tools.models.input_models_planner import MealRegistrationInput, GoalArchtypeInput
+from app.toolbox_module.general_tools.models.output_models_general import SubAgentToolResponse
+
 
 
 class PlannerTools:
@@ -37,26 +21,13 @@ class PlannerTools:
         nutritional_context_manager: NutritionalContextManager | None = None,
         food_context_manager: FoodContextManager | None = None
     ):
-        self.nutritional_context_manager = (
-            nutritional_context_manager or NutritionalContextManager()
-        )
+        self.nutritional_context_manager = nutritional_context_manager or NutritionalContextManager()
+        self.food_context_manager = food_context_manager or FoodContextManager()
 
-        self.food_context_manager = (
-            food_context_manager or FoodContextManager()
-        )
-
-    def register_new_meal(
-        self,
-        session_id: str,
-        args: MealRegistrationInput
-    ) -> list[dict]:
-
-        # 1. Recuperar el contexto nutricional
-        nutritional_context = (
-            self.nutritional_context_manager.get_context(session_id)
-        )
-
-        # 2. Estructurar el alimento
+    def register_new_meal(self, session_id: str, args: MealRegistrationInput) -> dict:
+        print(f"\nCALLING FUNCTION 'register_new_meal' WITH ARGUMENTS 'session_id': {session_id}, 'args': {args}")
+        
+        nutritional_context = self.nutritional_context_manager.get_context(session_id)
         meal_translator = StructurerAgent(Meal)
 
         structured_meal = meal_translator.invoke([
@@ -77,53 +48,66 @@ class PlannerTools:
             "content": structured_meal.model_dump()
         }
 
-        # 3. Actualizar el contexto alimenticio
-        food_context_enforcer(
+        food_context = food_context_enforcer(
             manager=self.food_context_manager,
             session_id=session_id,
             messages=[new_meal]
         )
 
-        food_context = self.food_context_manager.get_context(session_id)
+        current_consumption = self.calculate_current_consumption(food_context)
 
-        # 4. Calcular el consumo actualizado
-        current_consumption = self.calculate_current_consumption(
-            food_context
-        )
-
-        # 5. Calcular los nutrientes restantes
-        remaining_nutrients = self.calculate_remaining_nutrients(
+        nutritional_context = context_enforcer(
             nutritional_context,
-            current_consumption["content"]
-        )
-
-        # 6. Actualizar el contexto nutricional
-        context_enforcer(
             manager=self.nutritional_context_manager,
             session_id=session_id,
             messages=[
                 current_consumption,
+            ],
+            consumption_update=True
+        )
+
+        remaining_nutrients = self.calculate_remaining_nutrients(nutritional_context, current_consumption["content"])
+
+        nutritional_context = context_enforcer(
+            nutritional_context,
+            manager=self.nutritional_context_manager,
+            session_id=session_id,
+            messages=[
                 remaining_nutrients
             ],
             consumption_update=True
         )
 
-        # 7. Construir el conjunto de respuestas
         payload = [
             SubAgentToolResponse(**new_meal),
             SubAgentToolResponse(**current_consumption),
             SubAgentToolResponse(**remaining_nutrients)
         ]
 
-        return [
-            response.model_dump()
-            for response in payload
-        ]
+        result = {
+            "results": [
+                response.model_dump()
+                for response in payload
+            ],
+            "nutritional_context": (
+                nutritional_context.model_dump()
+                if nutritional_context is not None
+                else None
+            ),
+            "food_context": (
+                food_context.model_dump()
+                if food_context is not None
+                else None
+            )
+        }
 
-    def calculate_current_consumption(
-        self,
-        food_context: FoodContext
-    ) -> dict:
+        print(f"\nFINISHED EXECUTION OF FUNCTION 'register_new_meal'")
+        print(f"RETURNING: {result}")
+
+        return result
+
+    def calculate_current_consumption(self, food_context: FoodContext) -> dict:
+        print(f"\nCALLING FUNCTION 'calculate_current_consumption' WITH ARGUMENTS 'food_context': {food_context}")
 
         calories_kcal = 0.0
         fats_g = 0.0
@@ -135,18 +119,22 @@ class PlannerTools:
                 for ingredient in food.ingredients:
 
                     proportion = ingredient.quantity_g / 100
+
                     nutrients = ingredient.nutrients_per_100g
 
                     calories_kcal += (
                         nutrients.calories_kcal * proportion
                     )
+
                     fats_g += nutrients.fats_g * proportion
+
                     protein_g += nutrients.protein_g * proportion
+
                     carbohydrates_g += (
                         nutrients.carbohydrates_g * proportion
                     )
 
-        return {
+        result = {
             "action": "CALCULATED_CURRENT_CONSUMPTION",
             "content": {
                 "calories_kcal": calories_kcal,
@@ -156,10 +144,13 @@ class PlannerTools:
             }
         }
 
-    def calculate_nutritional_requirements(
-        self,
-        args: GoalArchtypeInput
-    ) -> list[dict]:
+        print(f"\nFINISHED EXECUTION OF FUNCTION 'calculate_current_consumption'")
+        print(f"RETURNING: {result}")
+
+        return result
+
+    def calculate_nutritional_requirements(self, args: GoalArchtypeInput) -> list[dict]:
+        print(f"\nCALLING FUNCTION 'calculate_nutritional_requirements' WITH ARGUMENTS 'args': {args}")
 
         goal_setter = StructurerAgent(Goals)
 
@@ -180,38 +171,29 @@ class PlannerTools:
             content=goals.model_dump()
         )
 
-        return [response.model_dump()]
+        result = [response.model_dump()]
 
-    def calculate_remaining_nutrients(
-        self,
-        nutritional_context: NutritionalContext,
-        current_consumption: dict | None = None
-    ) -> dict:
+        print(f"\nFINISHED EXECUTION OF FUNCTION 'calculate_nutritional_requirements'")
+        print(f"RETURNING: {result}")
+    
+        return result
 
-        # 1. Validar la existencia de objetivos nutricionales
+    def calculate_remaining_nutrients(self, nutritional_context: NutritionalContext, current_consumption: dict | None = None) -> dict:
+        print(f"\nCALLING FUNCTION 'calculate_remaining_nutrients' WITH ARGUMENTS 'nutritional_context': {nutritional_context}, 'current_consumption': {current_consumption}")
+
         if nutritional_context is None:
             raise ValueError(
                 "No existe un contexto nutricional para esta sesión."
             )
 
         if nutritional_context.goals is None:
-            raise ValueError(
-                "No existen objetivos nutricionales registrados."
-            )
+            raise ValueError("No existen objetivos nutricionales registrados.")
 
-        # 2. Recuperar el consumo almacenado si no se proporciona
         if current_consumption is None:
-
             if nutritional_context.current_consumption is None:
-                raise ValueError(
-                    "No existe información de consumo nutricional."
-                )
+                raise ValueError("No existe información de consumo nutricional.")
+            current_consumption = (nutritional_context.current_consumption.model_dump())
 
-            current_consumption = (
-                nutritional_context.current_consumption.model_dump()
-            )
-
-        # 3. Obtener los objetivos nutricionales
         targets = {
             "calories_kcal": (
                 nutritional_context.goals.calorie_target_kcal
@@ -227,13 +209,17 @@ class PlannerTools:
             )
         }
 
-        # 4. Calcular los nutrientes restantes
         remaining = {
             key: targets[key] - current_consumption[key]
             for key in targets
         }
 
-        return {
+        result = {
             "action": "CALCULATED_REMAINING_NUTRIENTS",
             "content": remaining
         }
+
+        print(f"\nFINISHED EXECUTION OF FUNCTION 'calculate_remaining_nutrients'")
+        print(f"RETURNING: {result}")
+
+        return result

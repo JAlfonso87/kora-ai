@@ -1,6 +1,5 @@
 from app.rag_module.database.connection_pool import pool
 
-
 class SearchDocument:
     def search(
         self,

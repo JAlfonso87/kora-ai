@@ -50,32 +50,19 @@ ANSWER_GENERATION_TEMPLATE = ChatPromptTemplate.from_messages(
 )
 
 class KnowledgeModelPreloader:
-    def __init__(self, tools):
+    def __init__(self):
         self.provider = ChatGroq(
-            api_key=os.getenv("LLM_API_KEY"),
+            api_key=os.getenv("KNOWLEDGE_LLM_API_KEY"),
             model=os.getenv("LLM_MODEL"),
             temperature=0.0,
             max_tokens=512,
         )
 
         self.provider_with_tools = self.provider.bind_tools(TOOLPACK_KNOWLEDGE, tool_choice = "rag_query")
-
         self.template = PROMPT_TEMPLATE
-
-        self.chain = (
-            self.template | self.provider_with_tools
-        )
-
-        self.evidence_validator = (
-            self.provider.with_structured_output(
-                KnowledgeEvidenceValidation
-            )
-        )
-
-        self.evidence_validator_chain = (
-            EVIDENCE_VALIDATION_TEMPLATE | self.evidence_validator
-        )
-
-        self.answer_generation_chain = (
-            ANSWER_GENERATION_TEMPLATE | self.provider
-        )
+        self.chain = self.template | self.provider_with_tools
+        
+        self.evidence_validator = self.provider.with_structured_output(KnowledgeEvidenceValidation)
+        self.evidence_validator_chain = EVIDENCE_VALIDATION_TEMPLATE | self.evidence_validator
+        self.answer_generation_chain = ANSWER_GENERATION_TEMPLATE | self.provider
+        

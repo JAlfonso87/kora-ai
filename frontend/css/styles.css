@@ -1319,10 +1319,3 @@ body.sidebar-collapsed .kora-main {
   border-radius: 8px;
   font-size: 0.85rem;
 }
-.kora-loading[hidden] {
-    display: none !important;
-}
-
-.kora-loading:not([hidden]) {
-    display: flex !important;
-}

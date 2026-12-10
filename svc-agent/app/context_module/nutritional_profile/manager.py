@@ -17,12 +17,13 @@ class NutritionalContextManager:
                 session_day_id = get_session_day(conn, session_id, date.today())
 
             if session_day_id is None:
+
                 self.contexts[session_id] = NutritionalContext()
                 insert_nutritional_context(session_id = session_id, nutritional_context = self.contexts[session_id])
-            else:
-                self.contexts[session_id] = get_nutritional_context(session_day_id)
 
-            print(f"CURRENT NUTRITIONAL CONTEXT: {self.contexts[session_id]}")
+            else:
+                
+                self.contexts[session_id] = get_nutritional_context(session_day_id)
 
         return self.contexts[session_id]
 

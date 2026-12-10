@@ -14,6 +14,8 @@ class KnowledgeTools:
         self.min_similarity = min_similarity
 
     def execute_rag_query(self, query: str) -> dict:
+        print(f"\nCALLING FUNCTION 'execute_rag_query' WITH ARGUMENTS 'embedding_generator': {self.embedding_generator}, 'search_document': {self.search_document}, 'limit': {self.limit}, 'min_similarity': {self.min_similarity}, 'query': {query}")
+        
         params = RAGQueryRequirements(query=query)
 
         embedded_query = self.embedding_generator.generate(params.query)
@@ -42,7 +44,7 @@ class KnowledgeTools:
             }
         }
 
-        print(f"\nfunction: 'rag_query'")
-        print(f"returning: {payload}")
+        print(f"\nFINISHED EXECUTION OF FUNCTION 'execute_rag_query'")
+        print(f"RETURNING: {payload}")
 
         return payload

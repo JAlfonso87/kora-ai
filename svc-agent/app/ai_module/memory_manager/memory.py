@@ -1,10 +1,6 @@
 
 from collections import defaultdict
 
-#_store: dict[str, list[dict[str, str]]] = defaultdict(list)
-
-#MAX_TURNS = 10
-
 class Memory:
     def __init__(self, session_id: str = None, MAX_TURNS = 10, _store: dict[str, list[dict[str, str]]] = defaultdict(list)):
         self.session_id = session_id

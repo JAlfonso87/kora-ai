@@ -13,7 +13,8 @@ class ToolsContext:
             consumption_update: bool = False,
             goal_update: bool = False
         ) -> NutritionalContext:
-    
+            print(f"\nCALLING FUNCTION 'update_nutritional_context' WITH ARGUMENTS 'session_id': {session_id}, 'context': {context}, 'update': {update}, 'consumption_update': {consumption_update}, 'goal_update': {goal_update}")
+
             if context is None:
                 context = NutritionalContext()
     
@@ -29,18 +30,19 @@ class ToolsContext:
             if goal_update is True:
                 if update.goals is not None:
                     context.goals = update.goals
-    
                 if update.remaining_nutrients is not None:
                     context.remaining_nutrients = update.remaining_nutrients
     
             if consumption_update is True:
                 if update.current_consumption is not None:
                     context.current_consumption = update.current_consumption
+                if update.remaining_nutrients is not None:
+                    context.remaining_nutrients = update.remaining_nutrients
     
             nctx(session_id, context)    
     
-            print(f"\nfunction: 'update_nutritional_context' ")
-            print(f"returning: {context}")
+            print(f"\nFINISHED EXECUTION OF FUNCTION 'update_nutritional_context'")
+            print(f"RETURNING: {context}")
     
             return context
     
@@ -49,7 +51,8 @@ class ToolsContext:
         context: FoodContext,
         update: FoodContextUpdate
     ) -> FoodContext:
-        
+        print(f"\nCALLING FUNCTION 'update_food_context' WITH ARGUMENTS 'session_id': {session_id}, 'context': {context}, 'update': {update}")
+
         if context is None:
             context = FoodContext()
 
@@ -61,8 +64,8 @@ class ToolsContext:
 
         fctx(session_id, context)    
 
-        print(f"\nfunction: 'update_food_context' ")
-        print(f"returning: {context}")
+        print(f"\nFINISHED EXECUTION OF FUNCTION 'update_food_context'")
+        print(f"RETURNING: {context}")
 
         return context
     

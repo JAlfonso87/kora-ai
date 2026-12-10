@@ -7,8 +7,6 @@ from app.toolbox_module.general_tools.models.input_models_general import (
     TruthValue,
 )
 
-
-# Colores para la terminal.
 COLORS = {
     "reset": "\033[0m",
     "bold": "\033[1m",
@@ -27,7 +25,6 @@ def _color(text: str, color: str, enabled: bool) -> str:
 
 
 def _value(value: Any) -> str:
-    """Format values compactly and preserve readable Unicode."""
     if value is None:
         return "∅ (None)"
 
@@ -64,8 +61,6 @@ def format_evaluation(
     show_all: bool = True,
     color: bool = True,
 ) -> str:
-    """Return a readable debug report for an EvaluationResult."""
-
     lines: list[str] = []
     separator = "=" * 76
     thin_separator = "-" * 76
@@ -84,7 +79,6 @@ def format_evaluation(
         if rule.status == TruthValue.UNKNOWN
     ]
 
-    # Header and summary.
     lines.extend([
         "",
         _color(separator, "cyan", color),
@@ -112,7 +106,6 @@ def format_evaluation(
         "",
     ])
 
-    # Activated conclusions.
     lines.append(_color("1. CONCLUSIONES ACTIVAS", "bold", color))
     lines.append(thin_separator)
 
@@ -126,7 +119,6 @@ def format_evaluation(
                 "",
             ])
 
-    # Missing facts.
     lines.append(_color("2. HECHOS DESCONOCIDOS", "bold", color))
     lines.append(thin_separator)
 
@@ -136,7 +128,6 @@ def format_evaluation(
         for fact in result.missing_facts:
             lines.append(f"  • {fact}")
 
-    # Individual rule details.
     lines.extend([
         "",
         _color("3. DETALLE DE REGLAS", "bold", color),

@@ -3,14 +3,9 @@ from app.context_module.nutritional_profile.models import NutritionalContext
 from app.context_module.food_profile.models import FoodContext
 
 def upsert(conn, table, fk_column, fk_value, data):
-    """Updates a one-to-one record or inserts it if it does not exist."""
 
     columns = list(data.keys())
-
-    assignments = ", ".join(
-        f"{column} = %s" for column in columns
-    )
-
+    assignments = ", ".join(f"{column} = %s" for column in columns)
     values = list(data.values())
 
     with conn.cursor() as cur:
@@ -24,11 +19,9 @@ def upsert(conn, table, fk_column, fk_value, data):
         )
 
         if cur.rowcount == 0:
-            insert_columns = [fk_column] + columns
 
-            placeholders = ", ".join(
-                ["%s"] * len(insert_columns)
-            )
+            insert_columns = [fk_column] + columns
+            placeholders = ", ".join(["%s"] * len(insert_columns))
 
             cur.execute(
                 f"""
@@ -40,13 +33,10 @@ def upsert(conn, table, fk_column, fk_value, data):
 
 
 def replace_list(conn, table, fk_column, fk_value, values):
-    """Replaces all elements belonging to a one-to-many relationship."""
 
     with conn.cursor() as cur:
-        cur.execute(
-            f"DELETE FROM {table} WHERE {fk_column} = %s",
-            (fk_value,)
-        )
+
+        cur.execute(f"DELETE FROM {table} WHERE {fk_column} = %s", (fk_value,))
 
         for value in values:
             cur.execute(
@@ -96,48 +86,22 @@ def get_existing_contexts(conn, session_day_id):
         return cur.fetchone()
 
 def update_nctx_fields(conn, nutritional_context_id, nutritional_context: NutritionalContext):
-    # User profile
+
     if nutritional_context.user_profile is not None:
-        upsert(
-            conn,
-            "user_profiles",
-            "nutritional_context_id",
-            nutritional_context_id,
-            nutritional_context.user_profile.model_dump()
-        )
+        upsert(conn, "user_profiles", "nutritional_context_id", nutritional_context_id, nutritional_context.user_profile.model_dump())
 
-    # Nutritional goals
     if nutritional_context.goals is not None:
-        upsert(
-            conn,
-            "nutritional_goals",
-            "nutritional_context_id",
-            nutritional_context_id,
-            nutritional_context.goals.model_dump()
-        )
+        upsert(conn, "nutritional_goals", "nutritional_context_id", nutritional_context_id, nutritional_context.goals.model_dump())
 
-    # Current consumption
     if nutritional_context.current_consumption is not None:
-        upsert(
-            conn,
-            "current_consumptions",
-            "nutritional_context_id",
-            nutritional_context_id,
-            nutritional_context.current_consumption.model_dump()
-        )
+        upsert(conn, "current_consumptions", "nutritional_context_id", nutritional_context_id, nutritional_context.current_consumption.model_dump())
 
-    # Remaining nutrients
     if nutritional_context.remaining_nutrients is not None:
-        upsert(
-            conn,
-            "remaining_nutrients",
-            "nutritional_context_id",
-            nutritional_context_id,
-            nutritional_context.remaining_nutrients.model_dump()
-        )
+        upsert(conn, "remaining_nutrients", "nutritional_context_id", nutritional_context_id, nutritional_context.remaining_nutrients.model_dump())
 
     if nutritional_context.food_preferences is not None:
         with conn.cursor() as cur:
+
             cur.execute(
                 """
                 SELECT id
@@ -150,6 +114,7 @@ def update_nctx_fields(conn, nutritional_context_id, nutritional_context: Nutrit
             result = cur.fetchone()
 
             if result is None:
+
                 cur.execute(
                     """
                     INSERT INTO food_preference_sets (
@@ -161,18 +126,14 @@ def update_nctx_fields(conn, nutritional_context_id, nutritional_context: Nutrit
                     (nutritional_context_id,)
                 )
                 preference_set_id = cur.fetchone()[0]
+
             else:
                 preference_set_id = result[0]
 
-            replace_list(
-                conn,
-                "food_preferences",
-                "preference_set_id",
-                preference_set_id,
-                nutritional_context.food_preferences.preferred_foods
-            )
+            replace_list(conn, "food_preferences", "preference_set_id", preference_set_id, nutritional_context.food_preferences.preferred_foods)
 
     if nutritional_context.food_restrictions is not None:
+
         with conn.cursor() as cur:
             cur.execute(
                 """
@@ -186,6 +147,7 @@ def update_nctx_fields(conn, nutritional_context_id, nutritional_context: Nutrit
             result = cur.fetchone()
 
             if result is None:
+
                 cur.execute(
                     """
                     INSERT INTO food_restrictions (
@@ -197,39 +159,21 @@ def update_nctx_fields(conn, nutritional_context_id, nutritional_context: Nutrit
                     (nutritional_context_id,)
                 )
                 restriction_id = cur.fetchone()[0]
+
             else:
                 restriction_id = result[0]
 
             restrictions = nutritional_context.food_restrictions
 
-            replace_list(
-                conn,
-                "avoided_foods",
-                "restriction_id",
-                restriction_id,
-                restrictions.avoided_foods
-            )
-
-            replace_list(
-                conn,
-                "unavailable_foods",
-                "restriction_id",
-                restriction_id,
-                restrictions.unavailable_foods
-            )
-
-            replace_list(
-                conn,
-                "allergies",
-                "restriction_id",
-                restriction_id,
-                restrictions.allergies
-            )
+            replace_list(conn, "avoided_foods", "restriction_id", restriction_id, restrictions.avoided_foods)
+            replace_list(conn, "unavailable_foods", "restriction_id", restriction_id, restrictions.unavailable_foods)
+            replace_list(conn, "allergies", "restriction_id", restriction_id, restrictions.allergies)
 
 def update_fctx_fields(conn, session_day_id, food_context_id, food_context: FoodContext):
-    print(f"CALLING FUNCTION 'update_fctx_fields' with arguments: 'conn': {conn}, 'session_day_id': {session_day_id}, 'food_context_id': {food_context_id}, 'food_context': {food_context}")
-    if food_context_id is None:
-        with conn.cursor() as cur:
+
+    with conn.cursor() as cur:
+
+        if food_context_id is None:
             cur.execute(
                 """
                 INSERT INTO food_contexts (session_day_id)
@@ -240,111 +184,95 @@ def update_fctx_fields(conn, session_day_id, food_context_id, food_context: Food
             )
             food_context_id = cur.fetchone()[0]
 
-            # Remove previous meals and foods.
-            # ON DELETE CASCADE removes associated ingredients
-            # and meal_foods relationships.
+        cur.execute(
+            """
+            DELETE FROM meals
+            WHERE food_context_id = %s
+            """,
+            (food_context_id,)
+        )
+
+        cur.execute(
+            """
+            DELETE FROM foods
+            WHERE food_context_id = %s
+            """,
+            (food_context_id,)
+        )
+
+        for meal in food_context.meals:
 
             cur.execute(
                 """
-                DELETE FROM meals
-                WHERE food_context_id = %s
+                INSERT INTO meals (food_context_id, name)
+                VALUES (%s, %s)
+                RETURNING id
                 """,
-                (food_context_id,)
+                (food_context_id, meal.name)
             )
 
-            cur.execute(
-                """
-                DELETE FROM foods
-                WHERE food_context_id = %s
-                """,
-                (food_context_id,)
-            )
+            meal_id = cur.fetchone()[0]
 
-            # -------------------------------------------------
-            # 7. Insert updated meals, foods and ingredients
-            # -------------------------------------------------
-
-            for meal in food_context.meals:
+            for food in meal.involved_foods:
 
                 cur.execute(
                     """
-                    INSERT INTO meals (
+                    INSERT INTO foods (
                         food_context_id,
-                        name
+                        name,
+                        classification,
+                        brand
                     )
-                    VALUES (%s, %s)
+                    VALUES (%s, %s, %s, %s)
                     RETURNING id
                     """,
-                    (food_context_id, meal.name)
+                    (
+                        food_context_id,
+                        food.name,
+                        food.classification,
+                        food.brand
+                    )
                 )
 
-                meal_id = cur.fetchone()[0]
+                food_id = cur.fetchone()[0]
 
-                for food in meal.involved_foods:
+                cur.execute(
+                    """
+                    INSERT INTO meal_foods (
+                        meal_id,
+                        food_id,
+                        food_context_id
+                    )
+                    VALUES (%s, %s, %s)
+                    """,
+                    (meal_id, food_id, food_context_id)
+                )
+
+                for ingredient in food.ingredients:
+
+                    nutrients = ingredient.nutrients_per_100g
 
                     cur.execute(
                         """
-                        INSERT INTO foods (
-                            food_context_id,
+                        INSERT INTO ingredients (
+                            food_id,
                             name,
-                            classification,
-                            brand
+                            quantity_g,
+                            calories_kcal,
+                            protein_g,
+                            carbohydrates_g,
+                            fats_g
                         )
-                        VALUES (%s, %s, %s, %s)
-                        RETURNING id
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
-                            food_context_id,
-                            food.name,
-                            food.classification,
-                            food.brand
+                            food_id,
+                            ingredient.name,
+                            ingredient.quantity_g,
+                            nutrients.calories_kcal,
+                            nutrients.protein_g,
+                            nutrients.carbohydrates_g,
+                            nutrients.fats_g
                         )
                     )
 
-                    food_id = cur.fetchone()[0]
-
-                    # Link food to meal
-                    cur.execute(
-                        """
-                        INSERT INTO meal_foods (
-                            meal_id,
-                            food_id,
-                            food_context_id
-                        )
-                        VALUES (%s, %s, %s)
-                        """,
-                        (
-                            meal_id,
-                            food_id,
-                            food_context_id
-                        )
-                    )
-
-                    # Insert ingredients
-                    for ingredient in food.ingredients:
-
-                        nutrients = ingredient.nutrients_per_100g
-
-                        cur.execute(
-                            """
-                            INSERT INTO ingredients (
-                                food_id,
-                                name,
-                                quantity_g,
-                                calories_kcal,
-                                protein_g,
-                                carbohydrates_g,
-                                fats_g
-                            )
-                            VALUES (%s, %s, %s, %s, %s, %s, %s)
-                            """,
-                            (
-                                food_id,
-                                ingredient.name,
-                                ingredient.quantity_g,
-                                nutrients.calories_kcal,
-                                nutrients.protein_g,
-                                nutrients.carbohydrates_g,
-                                nutrients.fats_g
-                            )
-                        )

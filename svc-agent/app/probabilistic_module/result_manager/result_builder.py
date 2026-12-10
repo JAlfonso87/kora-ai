@@ -1,16 +1,3 @@
-
-"""
-HU-012-T04 — Resultado interpretable de Bayes.
-
-Incluye:
-- Posteriores normalizadas.
-- Hipótesis dominante.
-- Decisión sugerida.
-- Nivel de confianza del modelo, no garantía de exactitud.
-- Indicador de ambigüedad.
-- Bloqueo de seguridad por reglas externas.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field

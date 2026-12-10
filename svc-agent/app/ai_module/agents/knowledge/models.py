@@ -2,18 +2,11 @@ from typing import Literal, Any
 from pydantic import BaseModel, Field
 
 class KnowledgeAgentResult(BaseModel):
-    status: Literal[
-        "success",
-        "no_information",
-        "error",
-    ]
-
+    status: Literal["success", "no_information", "error"]
     query: str
-
     answer: str | None = None
-
     sources: list[dict[str, Any]] = Field(
-        default_factory=list
+        default_factory = list
     )
 
 class KnowledgeEvidenceValidation(BaseModel):
@@ -23,7 +16,6 @@ class KnowledgeEvidenceValidation(BaseModel):
             "evidence is sufficient to answer the query."
         )
     )
-
     reason: str = Field(
         min_length=1,
         description=(

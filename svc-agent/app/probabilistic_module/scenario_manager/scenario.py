@@ -1,9 +1,3 @@
-"""HU-012-T01: modelos y escenarios probabilísticos de Kora AI.
-
-Los priors y likelihoods son supuestos iniciales para pruebas; no son
-estimaciones validadas con datos reales. Deben evaluarse mediante pruebas
-de sensibilidad y datos etiquetados (HU-012-T07).
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -41,7 +35,6 @@ class Scenario:
     description: str
     hypotheses: List[Hypothesis]
     evidences: List[Evidence]
-    # likelihoods[evidence_id][hypothesis_id] = P(E=true | H)
     likelihoods: Dict[str, Dict[str, float]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
