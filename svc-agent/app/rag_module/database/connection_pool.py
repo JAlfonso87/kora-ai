@@ -1,12 +1,9 @@
-
 import os
 from dotenv import load_dotenv
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
 
-
 load_dotenv()
-
 
 def configure_connection(conn):
     register_vector(conn)
@@ -29,7 +26,6 @@ if missing_variables:
         f"Faltan variables de entorno: {', '.join(missing_variables)}"
     )
 
-
 conn_str = (
     f"postgresql://{os.getenv('VDB_USER')}:"
     f"{os.getenv('VDB_PASSWORD')}@"
@@ -37,7 +33,6 @@ conn_str = (
     f"{os.getenv('VDB_PORT')}/"
     f"{os.getenv('VDB')}"
 )
-
 
 pool = ConnectionPool(
     conninfo=conn_str,

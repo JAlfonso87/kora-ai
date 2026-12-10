@@ -21,7 +21,6 @@ from app.inference_module.formatters.rule_message_formatter import evaluation_to
 from langchain_core.messages import SystemMessage
 
 def _as_items(value: Any) -> list[Any] | None:
-    """Return collection items without treating strings as collections."""
     if isinstance(value, (list, tuple, set, frozenset)):
         return list(value)
 
@@ -30,16 +29,14 @@ def _as_items(value: Any) -> list[Any] | None:
 
     return None
 
-
 def _normalise(value: Any) -> Any:
-    """Normalise strings for case-insensitive food-name comparisons."""
     if isinstance(value, str):
         return value.strip().casefold()
+    
     return value
 
 
 def _contains(container: Any, item: Any) -> bool:
-    """Check membership, normalising string food names."""
     items = _as_items(container)
 
     if items is not None:
@@ -53,7 +50,6 @@ def _contains(container: Any, item: Any) -> bool:
 
 
 def _compare(actual: Any, operator: str, expected: Any) -> bool:
-    """Evaluate a supported comparison between two known values."""
     if operator == "eq":
         return actual == expected
 
@@ -112,146 +108,108 @@ class RuleEngine:
         condition: Condition,
         facts: Mapping[str, Any],
     ) -> ConditionResult:
+        
         fact_name = condition.fact
         operator = condition.operator
 
         present = fact_name in facts
         actual = facts.get(fact_name)
 
-        # Check whether the fact is known.
         known = present and actual is not None
 
-        # exists:
-        #   no value / True  -> the fact must be known
-        #   False            -> the fact must be missing or None
         if operator == "exists":
             expected = condition.value
 
-            matched = (
-                known if expected is not False
-                else not known
-            )
+            matched = known if expected is not False else not known
 
             return ConditionResult(
-                fact=fact_name,
-                operator=operator,
-                expected=expected,
-                actual=actual,
-                status=(
-                    TruthValue.TRUE if matched
-                    else TruthValue.FALSE
-                ),
-                explanation=(
-                    "Fact existence condition matched."
-                    if matched
-                    else "Fact existence condition did not match."
-                ),
+                fact = fact_name,
+                operator = operator,
+                expected = expected,
+                actual = actual,
+                status = TruthValue.TRUE if matched else TruthValue.FALSE,
+                explanation = "Fact existence condition matched." if matched else "Fact existence condition did not match."
             )
 
-        # unknown_or_missing:
-        #   no value / True  -> fact must be missing or None
-        #   False            -> fact must be known
         if operator == "unknown_or_missing":
             expected = condition.value
 
             is_unknown = not known
-            matched = (
-                is_unknown if expected is not False
-                else not is_unknown
-            )
+            matched = is_unknown if expected is not False else not is_unknown
 
             return ConditionResult(
-                fact=fact_name,
-                operator=operator,
-                expected=expected,
-                actual=actual,
-                status=(
-                    TruthValue.TRUE if matched
-                    else TruthValue.FALSE
-                ),
-                explanation=(
-                    "Fact is missing or unknown."
-                    if is_unknown
-                    else "Fact is known."
-                ),
+                fact = fact_name,
+                operator = operator,
+                expected = expected,
+                actual = actual,
+                status = TruthValue.TRUE if matched else TruthValue.FALSE,
+                explanation = "Fact is missing or unknown."if is_unknown else "Fact is known."
             )
 
-        # Missing or None values cannot be compared safely.
         if not known:
             missing_facts = [fact_name]
 
             reference = condition.value_from_fact
 
-            if reference is not None and (
-                reference not in facts or facts[reference] is None
-            ):
+            if reference is not None and (reference not in facts or facts[reference] is None):
                 missing_facts.append(reference)
 
             return ConditionResult(
-                fact=fact_name,
-                operator=operator,
-                expected=condition.value,
-                actual=actual,
-                status=TruthValue.UNKNOWN,
-                explanation=(
+                fact = fact_name,
+                operator = operator,
+                expected = condition.value,
+                actual = actual,
+                status = TruthValue.UNKNOWN,
+                explanation = (
                     "Fact is missing or unknown; "
                     "condition was not evaluated."
                 ),
-                missing_facts=sorted(set(missing_facts)),
+                missing_facts = sorted(set(missing_facts))
             )
 
-        # Resolve either a literal value or another fact.
         if condition.value_from_fact is not None:
             reference = condition.value_from_fact
 
             if reference not in facts or facts[reference] is None:
                 return ConditionResult(
-                    fact=fact_name,
-                    operator=operator,
-                    expected=None,
-                    actual=actual,
-                    status=TruthValue.UNKNOWN,
-                    explanation=(
+                    fact = fact_name,
+                    operator = operator,
+                    expected = None,
+                    actual = actual,
+                    status = TruthValue.UNKNOWN,
+                    explanation = (
                         f"Referenced fact '{reference}' is missing "
                         "or unknown."
                     ),
-                    missing_facts=[reference],
+                    missing_facts = [reference]
                 )
 
             expected = facts[reference]
         else:
             expected = condition.value
 
-        # Evaluate the comparison.
         try:
             matched = _compare(actual, operator, expected)
         except (TypeError, ValueError, KeyError, AttributeError):
             return ConditionResult(
-                fact=fact_name,
-                operator=operator,
-                expected=expected,
-                actual=actual,
-                status=TruthValue.UNKNOWN,
-                explanation=(
+                fact = fact_name,
+                operator = operator,
+                expected = expected,
+                actual = actual,
+                status = TruthValue.UNKNOWN,
+                explanation = (
                     "Incompatible values or types; "
                     "condition was not evaluated."
-                ),
+                )
             )
 
         return ConditionResult(
-            fact=fact_name,
-            operator=operator,
-            expected=expected,
-            actual=actual,
-            status=(
-                TruthValue.TRUE if matched
-                else TruthValue.FALSE
-            ),
-            explanation=(
-                "Condition matched."
-                if matched
-                else "Condition did not match."
-            ),
+            fact = fact_name,
+            operator = operator,
+            expected = expected,
+            actual = actual,
+            status = TruthValue.TRUE if matched else TruthValue.FALSE,
+            explanation = "Condition matched." if matched else "Condition did not match."
         )
 
     def evaluate_rule(
@@ -259,6 +217,7 @@ class RuleEngine:
         rule: Rule,
         facts: Mapping[str, Any],
     ) -> RuleResult:
+        
         results = [
             self.evaluate_condition(condition, facts)
             for condition in rule.conditions
@@ -266,8 +225,6 @@ class RuleEngine:
 
         statuses = [result.status for result in results]
 
-        # AND semantics:
-        # FALSE wins; otherwise UNKNOWN wins over TRUE.
         if TruthValue.FALSE in statuses:
             status = TruthValue.FALSE
         elif TruthValue.UNKNOWN in statuses:
@@ -282,16 +239,12 @@ class RuleEngine:
         })
 
         return RuleResult(
-            rule_id=rule.id,
-            rule_name=rule.name,
-            status=status,
-            conclusion=(
-                rule.conclusion
-                if status == TruthValue.TRUE
-                else None
-            ),
-            conditions=results,
-            missing_facts=missing,
+            rule_id = rule.id,
+            rule_name = rule.name,
+            status = status,
+            conclusion = rule.conclusion if status == TruthValue.TRUE else None,
+            conditions = results,
+            missing_facts = missing,
         )
 
     def evaluate(
@@ -299,16 +252,15 @@ class RuleEngine:
         facts: Mapping[str, Any],
         rules: list[Rule],
     ) -> EvaluationResult:
+        
         ids = [rule.id for rule in rules]
 
         if len(ids) != len(set(ids)):
-            raise ValueError(
-                "Rule IDs must be unique in one evaluation."
-            )
+            raise ValueError("Rule IDs must be unique in one evaluation.")
 
         enabled_rules = sorted(
             (rule for rule in rules if rule.enabled),
-            key=lambda rule: (-rule.priority, rule.id),
+            key = lambda rule: (-rule.priority, rule.id),
         )
 
         results = [
@@ -317,12 +269,12 @@ class RuleEngine:
         ]
 
         return EvaluationResult(
-            activated_rules=[
+            activated_rules = [
                 result.rule_id
                 for result in results
                 if result.status == TruthValue.TRUE
             ],
-            conclusions=[
+            conclusions = [
                 result.conclusion
                 for result in results
                 if (
@@ -330,8 +282,8 @@ class RuleEngine:
                     and result.conclusion is not None
                 )
             ],
-            rule_results=results,
-            missing_facts=sorted({
+            rule_results = results,
+            missing_facts = sorted({
                 fact
                 for result in results
                 for fact in result.missing_facts

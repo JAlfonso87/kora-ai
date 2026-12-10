@@ -19,9 +19,7 @@ missing_variables = [
 ]
 
 if missing_variables:
-    raise ValueError(
-        f"Faltan variables de entorno: {', '.join(missing_variables)}"
-    )
+    raise ValueError(f"Faltan variables de entorno: {', '.join(missing_variables)}")
 
 
 conn_str = (

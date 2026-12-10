@@ -1,6 +1,3 @@
-
-"""HU-012-T03: procesa señales del contexto como evidencias no duplicadas."""
-
 from __future__ import annotations
 
 from math import isfinite
@@ -48,17 +45,14 @@ class EvidenceProcessor:
 
         return list(dict.fromkeys(evidence_ids))
 
-    def from_list(
-        self,
-        evidence_ids: Sequence[str],
-        *,
-        present: bool = True,
-    ) -> Dict[str, bool]:
+
+    def from_list(self, evidence_ids: Sequence[str], *, present: bool = True) -> Dict[str, bool]:
         _strict_bool(present, field="present")
         return {
             evidence_id: present
             for evidence_id in self.validate(evidence_ids)
         }
+
 
     def from_context(self, context: Dict[str, Any]) -> Dict[str, bool]:
         if not isinstance(context, dict):
@@ -67,10 +61,8 @@ class EvidenceProcessor:
         mapper = _CONTEXT_MAPPERS[self.scenario.id.value]
         return mapper(context, self._valid_ids)
 
-    def merge(
-        self,
-        *sources: Union[Dict[str, bool], Sequence[str]],
-    ) -> Dict[str, bool]:
+
+    def merge(self, *sources: Union[Dict[str, bool], Sequence[str]]) -> Dict[str, bool]:
         result: Dict[str, bool] = {}
 
         for source in sources:
@@ -91,20 +83,12 @@ class EvidenceProcessor:
         return result
 
 
-def _copy_bool(
-    ctx: Dict[str, Any],
-    out: Dict[str, bool],
-    valid: set,
-    key: str,
-) -> None:
+def _copy_bool(ctx: Dict[str, Any], out: Dict[str, bool], valid: set, key: str) -> None:
     if key in valid and key in ctx:
         out[key] = _strict_bool(ctx[key], field=key)
 
 
-def _map_meal_suitability(
-    ctx: Dict[str, Any],
-    valid: set,
-) -> Dict[str, bool]:
+def _map_meal_suitability(ctx: Dict[str, Any], valid: set) -> Dict[str, bool]:
     out: Dict[str, bool] = {}
 
     _copy_bool(ctx, out, valid, "macros_ok")
@@ -119,6 +103,7 @@ def _map_meal_suitability(
             )
 
     _copy_bool(ctx, out, valid, "preferred_food")
+
     return out
 
 
@@ -134,10 +119,8 @@ def _goal_value(ctx: Dict[str, Any], key: str) -> Any:
     return None
 
 
-def _map_nutritional_priority(
-    ctx: Dict[str, Any],
-    valid: set,
-) -> Dict[str, bool]:
+def _map_nutritional_priority(ctx: Dict[str, Any], valid: set) -> Dict[str, bool]:
+
     out: Dict[str, bool] = {}
 
     remaining_nutrients = ctx.get("remaining_nutrients")
@@ -149,8 +132,6 @@ def _map_nutritional_priority(
     if not isinstance(current_consumption, dict):
         current_consumption = {}
 
-    # Proteína: usar una señal explícita si existe; de lo contrario,
-    # derivarla de los datos numéricos disponibles.
     if "protein_below_target" in valid:
         if "protein_below_target" in ctx:
             out["protein_below_target"] = _strict_bool(
@@ -176,8 +157,6 @@ def _map_nutritional_priority(
                 elif consumed is not None:
                     out["protein_below_target"] = consumed < target
 
-    # Calorías: la señal se deriva de la meta, el consumo o las
-    # calorías restantes. Los datos desconocidos se omiten.
     if "calories_below_target" in valid:
         if "calories_below_target" in ctx:
             out["calories_below_target"] = _strict_bool(
@@ -203,8 +182,6 @@ def _map_nutritional_priority(
                 elif consumed is not None:
                     out["calories_below_target"] = consumed < target
 
-    # El objetivo equilibrado solo se determina si hay información
-    # explícita sobre el objetivo del usuario.
     if "balanced_goal" in valid:
         if "balanced_goal" in ctx:
             out["balanced_goal"] = _strict_bool(
@@ -232,10 +209,8 @@ def _map_nutritional_priority(
     return out
 
 
-def _map_recommendation_confidence(
-    ctx: Dict[str, Any],
-    valid: set,
-) -> Dict[str, bool]:
+def _map_recommendation_confidence(ctx: Dict[str, Any], valid: set) -> Dict[str, bool]:
+
     out: Dict[str, bool] = {}
 
     image_relevant = ctx.get("image_relevant", True)
@@ -259,11 +234,7 @@ def _map_recommendation_confidence(
                     "vision_confidence debe ser un número entre 0 y 1."
                 )
 
-    for key in (
-        "nutrition_data_available",
-        "context_complete",
-        "evidence_consistent",
-    ):
+    for key in ("nutrition_data_available", "context_complete", "evidence_consistent"):
         _copy_bool(ctx, out, valid, key)
 
     return out

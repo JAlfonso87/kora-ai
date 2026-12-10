@@ -10,10 +10,6 @@ from app.toolbox_module.general_tools.models.input_models_general import (
 def evaluation_to_message(
     evaluation: EvaluationResult,
 ) -> SystemMessage:
-    """
-    Convierte los resultados del motor de reglas en un mensaje
-    que el agente pueda utilizar durante la generación de su respuesta.
-    """
 
     activated = []
     uncertain = []

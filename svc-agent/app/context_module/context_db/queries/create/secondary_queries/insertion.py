@@ -258,41 +258,12 @@ def insert_nutritional_data(
     nutritional_context_id: int,
     context: NutritionalContext,
 ):
-    insert_user_profile(
-        conn,
-        nutritional_context_id,
-        context.user_profile,
-    )
-
-    insert_goals(
-        conn,
-        nutritional_context_id,
-        context.goals,
-    )
-
-    insert_current_consumption(
-        conn,
-        nutritional_context_id,
-        context.current_consumption,
-    )
-
-    insert_remaining_nutrients(
-        conn,
-        nutritional_context_id,
-        context.remaining_nutrients,
-    )
-
-    insert_food_preferences(
-        conn,
-        nutritional_context_id,
-        context.food_preferences,
-    )
-
-    insert_food_restrictions(
-        conn,
-        nutritional_context_id,
-        context.food_restrictions,
-    )
+    insert_user_profile(conn, nutritional_context_id, context.user_profile)
+    insert_goals(conn, nutritional_context_id, context.goals)
+    insert_current_consumption(conn, nutritional_context_id, context.current_consumption)
+    insert_remaining_nutrients(conn, nutritional_context_id, context.remaining_nutrients)
+    insert_food_preferences(conn, nutritional_context_id, context.food_preferences)
+    insert_food_restrictions(conn, nutritional_context_id, context.food_restrictions)
 
 # FOOD CONTEXT INSERTION QUERIES
 
@@ -405,36 +376,13 @@ def insert_food_data(conn, food_context_id, context: FoodContext):
 
     for meal in context.meals:
 
-        # 1. Insert meal
-        meal_id = insert_meal(
-            conn,
-            food_context_id,
-            meal,
-        )
+        meal_id = insert_meal(conn, food_context_id, meal)
 
-        # 2. Insert foods associated with this meal
         for food in meal.involved_foods:
 
-            food_id = insert_food(
-                conn,
-                food_context_id,
-                food,
-            )
-
-            # 3. Insert food ingredients
-            insert_ingredients(
-                conn,
-                food_id,
-                food.ingredients,
-            )
-
-            # 4. Associate food with meal
-            associate_food_with_meal(
-                conn,
-                meal_id,
-                food_id,
-                food_context_id,
-            )
+            food_id = insert_food(conn, food_context_id, food)
+            insert_ingredients(conn, food_id, food.ingredients)
+            associate_food_with_meal(conn, meal_id, food_id, food_context_id)
 
 def create_session(conn, session_id: str):
     with conn.cursor() as cur:

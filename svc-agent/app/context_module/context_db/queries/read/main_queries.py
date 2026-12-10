@@ -1,15 +1,8 @@
-
-from uuid import UUID
-
-from pydantic import ValidationError
-
 from app.context_module.context_db.connection_pool import pool
 from app.context_module.nutritional_profile.models import NutritionalContext
 from app.context_module.food_profile.models import FoodContext
 
-
 def get_nutritional_context(session_day_id) -> NutritionalContext | None:
-
     query = """
         SELECT jsonb_build_object(
 
@@ -129,10 +122,7 @@ def get_nutritional_context(session_day_id) -> NutritionalContext | None:
 
     with pool.connection() as conn:
         with conn.cursor() as cur:
-            row = cur.execute(
-                query,
-                (session_day_id,)
-            ).fetchone()
+            row = cur.execute(query, (session_day_id,)).fetchone()
 
     if row is None:
         return None
@@ -241,10 +231,7 @@ def get_food_context(
 
     with pool.connection() as conn:
         with conn.cursor() as cur:
-            row = cur.execute(
-                query,
-                (session_day_id,)
-            ).fetchone()
+            row = cur.execute(query, (session_day_id,)).fetchone()
 
     if row is None:
         return None
