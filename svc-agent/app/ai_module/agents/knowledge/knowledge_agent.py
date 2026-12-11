@@ -56,8 +56,11 @@ class KnowledgeAgent:
 
         return cls(session_id, preloader, model, memory, tool_handler, evidence_validation_chain, answer_generation_chain, nutritional_context, food_context)
     
-    def invoke(self, args: dict):
+    async def invoke(self, args: dict):
+        print(f"\nINVOKING KNOWLEDGE AGENT WITH ARGUMENTS: 'args': {args}")
+
         tool_messages: list[SubAgentToolResponse] = []
+
         try:
             payload = {
                 "contextual_messages": args["contextual_messages"],
@@ -67,6 +70,8 @@ class KnowledgeAgent:
 
             response = self.model.invoke(payload)
 
+            print(f"KNOWLEDGE AGENT TOOL CALLS: {response.tool_calls or None}")
+            
             if not response.tool_calls:
                 logger.warning("The Knowledge Agent did not request the RAG Tool.")
                 tool_messages = [SubAgentToolResponse(
@@ -81,13 +86,15 @@ class KnowledgeAgent:
             rag_result = None
 
             for tool_call in response.tool_calls:
-                if tool_call["name"] != "rag_query":
+                if tool_call["name"] != "execute_rag_query":
                     continue
 
-                result = SubAgentToolResponse(**self.tool_handler.handle(tool_call = tool_call))
+                result = SubAgentToolResponse(**await self.tool_handler.handle(tool_call = tool_call))
                 tool_messages.append(result)
-                rag_result = tool_messages[-1].content
+                rag_result = result.content
 
+            results = rag_result["results"]
+            print(f"RAG RESULTS: {results}")
 
             if rag_result is None:
                 tool_messages = [SubAgentToolResponse(
@@ -99,9 +106,7 @@ class KnowledgeAgent:
                 )]
                 return tool_messages
 
-            results = rag_result["results"]
-
-            if not results:
+            if len(results) == 0:
                 tool_messages = [SubAgentToolResponse(
                     action = "RAG_QUERY_ERROR",
                     content = {

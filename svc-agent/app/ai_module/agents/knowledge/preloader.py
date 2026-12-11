@@ -58,7 +58,7 @@ class KnowledgeModelPreloader:
             max_tokens=512,
         )
 
-        self.provider_with_tools = self.provider.bind_tools(TOOLPACK_KNOWLEDGE, tool_choice = "rag_query")
+        self.provider_with_tools = self.provider.bind_tools(TOOLPACK_KNOWLEDGE, tool_choice = "execute_rag_query")
         self.template = PROMPT_TEMPLATE
         self.chain = self.template | self.provider_with_tools
         

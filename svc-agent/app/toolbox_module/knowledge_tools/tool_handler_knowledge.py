@@ -1,3 +1,5 @@
+import json
+
 from app.context_module.nutritional_profile.models import NutritionalContext
 from app.context_module.food_profile.models import FoodContext
 
@@ -30,6 +32,6 @@ class ToolHandlerKnowledge:
         print(f"\nFINISHED HANDLING OF KNOWLEDGE TOOL '{tool_name}'")
         print(f"RETURNING: {result[-1]["text"]}")
 
-        return result[-1]["text"]
+        return json.loads(result[-1]["text"])
 
 
