@@ -5,7 +5,7 @@ tools_rag = [
     {
         "type": "function",
         "function": {
-            "name": "rag_query",
+            "name": "execute_rag_query",
             "description": """
                 Busca información relevante en la base de conocimiento
                 nutricional de Kora AI. Utilízala cuando el usuario
@@ -20,7 +20,7 @@ tools_rag = [
 ]
 
 tool_specs_rag = {
-    "rag_query": {
+    "execute_rag_query": {
         "function": KnowledgeTools().execute_rag_query,
         "params_model": RAGQueryRequirements
     },

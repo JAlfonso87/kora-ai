@@ -30,7 +30,7 @@ class Tools():
         return result
 
 
-    def delegate_to_knowledge_agent(
+    async def delegate_to_knowledge_agent(
             knowledge_agent: KnowledgeAgent, 
             nutritional_context: NutritionalContext, 
             contextual_messages: list, 
@@ -38,7 +38,7 @@ class Tools():
         ) -> list[SubAgentToolResponse]:
         print(f"\nCALLING FUNCTION 'delegate_to_knowledge_agent' WITH ARGUMENTS 'knowledge_agent': {knowledge_agent}, 'nutritional_context': {nutritional_context}, 'contextual_messages': {contextual_messages}, 'args': {args}")
 
-        result = knowledge_agent.invoke({
+        result = await knowledge_agent.invoke({
             "contextual_messages": contextual_messages,
             "context": nutritional_context,
             "query": args.query

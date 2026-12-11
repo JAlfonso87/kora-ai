@@ -8,6 +8,7 @@ from app.ai_module.agents.general.preloader import ModelPreloader
 
 from app.context_module.nutritional_profile.manager import NutritionalContextManager
 from app.context_module.nutritional_profile.enforcer import context_enforcer
+from app.context_module.food_profile.enforcer import food_context_enforcer
 
 from app.context_module.food_profile.manager import FoodContextManager
 
@@ -108,6 +109,10 @@ class GeneralAgent:
 
                 result = await self.tool_handler.handle(tool_call, contextual_messages)
 
+                print(f"CURRENT CONTEXTS AFTER GENERAL HANDLING:")
+                print(f"NUTRITIONAL CONTEXT: {self.nutritional_context}")
+                print(f"FOOD CONTEXT: {self.food_context}")
+
                 if tool_call["name"] == "delegate_to_planner_agent":
                     for message in result["content"]:
                         tool_messages.append(
@@ -122,6 +127,8 @@ class GeneralAgent:
                         match message.action:
                             case "REGISTERED_NUTRITIONAL_GOALS":
                                 self.nutritional_context = context_enforcer(self.nutritional_context, self.nutritional_context_manager, self.session_id, [message.model_dump()], goal_update = True)
+                            case "REGISTERED_NEW_MEAL":
+                                self.food_context = FoodContextManager().get_context(self.session_id)
                     continue
 
                 if tool_call["name"] == "load_and_analyze_picture":
@@ -132,7 +139,10 @@ class GeneralAgent:
 
                 self.nutritional_context_manager.save_context(self.session_id, self.nutritional_context)
 
-                tool_content = result["content"]
+                if tool_call["name"] == "delegate_to_knowledge_agent":
+                    tool_content = result["content"][-1].model_dump()
+                else:
+                    tool_content = result["content"]
                 
                 tool_messages.append(
                     ToolMessage(

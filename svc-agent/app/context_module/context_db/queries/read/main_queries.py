@@ -168,23 +168,10 @@ def get_food_context(
 
                                                             'nutrients_per_100g',
                                                             jsonb_build_object(
-
-                                                                'calories_kcal',
-                                                                i.calories_kcal
-                                                                    / i.quantity_g * 100,
-
-                                                                'protein_g',
-                                                                i.protein_g
-                                                                    / i.quantity_g * 100,
-
-                                                                'carbohydrates_g',
-                                                                i.carbohydrates_g
-                                                                    / i.quantity_g * 100,
-
-                                                                'fats_g',
-                                                                i.fats_g
-                                                                    / i.quantity_g * 100
-
+                                                                'calories_kcal', i.calories_kcal,
+                                                                'protein_g', i.protein_g,
+                                                                'carbohydrates_g', i.carbohydrates_g,
+                                                                'fats_g', i.fats_g
                                                             )
                                                         )
 
