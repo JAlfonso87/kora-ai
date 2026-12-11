@@ -16,8 +16,8 @@ app = FastAPI(
     version="1.0.0",
 )
 
-pipeline = IngestionPipeline()
 eg = EmbeddingGenerator()
+pipeline = IngestionPipeline(eg)
 sd = SearchDocument()
 
 
@@ -38,7 +38,10 @@ def health():
 def process_query(query: SearchQuery):
     user_query = query.content
     print(f"<< RECEIVED QUERY: {user_query}")
-    embedded_query = eg.generate(user_query)
+    embedded_query = eg.generate(
+        user_query,
+        input_type="query"
+    )
     query_results = sd.search(embedded_query)
 
     return query_results
@@ -107,7 +110,13 @@ def upload_document(file: UploadFile = File(...)):
             temporary_file.write(file.file.read())
 
         # Process and persist the document using the existing pipeline.
-        return pipeline.ingest(str(temporary_path))
+        ingestion_result = pipeline.ingest(str(temporary_path))
+
+        return {
+            "status": "success",
+            "message": "Document ingested successfully",
+            "chunks_processed": len(ingestion_result["chunks"])
+        }
 
     except FileNotFoundError as error:
         raise HTTPException(

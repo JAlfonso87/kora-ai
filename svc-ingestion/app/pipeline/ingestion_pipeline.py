@@ -10,12 +10,12 @@ logger = logging.getLogger(__name__)
 
 
 class IngestionPipeline:
-    def __init__(self):
+    def __init__(self, embedding_generator: EmbeddingGenerator):
         self.embedding_loader = EMBLoader()
         self.loader = DocumentLoader()
         self.processor = DocumentProcessor()
         self.chunker = DocumentChunker()
-        self.embedding_generator = EmbeddingGenerator()
+        self.embedding_generator = embedding_generator
 
     def ingest(self, file_path: str) -> dict:
         # Load the document and retrieve its metadata.
@@ -38,16 +38,23 @@ class IngestionPipeline:
         print("<< RETRIEVED CHUNKS: >>")
         print(chunks)
 
-        # Generate on embedding for each chunk
+       # Generate embeddings in batches of 100 chunks.
         print("<< STARTING CHUNK-EMBEDDING ASSIGNATION... >>")
+
+        embeddings = self.embedding_generator.generate_batch(
+            chunks,
+            input_type="document"
+        )
+
         chunks_with_embedding = [
             {
                 "chunk": chunk,
-                "embedding": self.embedding_generator.generate(chunk)
+                "embedding": embedding
             }
-            for chunk in chunks
+            for chunk, embedding in zip(chunks, embeddings)
         ]
-        print("<< CHUNK-EMBEDDING ASSIGNATION FINISHED SUCCESFULLY >>")
+
+        print("<< CHUNK-EMBEDDING ASSIGNATION FINISHED SUCCESSFULLY >>")
 
         # Return the chunks together with their source metadata.
         rfu = {
