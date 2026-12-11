@@ -1,6 +1,7 @@
 from pathlib import Path
 
-import fitz, os
+import fitz
+import os
 
 
 class DocumentLoader:
@@ -14,7 +15,8 @@ class DocumentLoader:
         print(f"<< PATH RECEIVED IN document_loader.load: {file_path} >>")
         path = Path(file_path)
 
-        print(f"<< STARTING FILE'S EXISTENCE EVALUATION FROM PATH: {file_path} >>")
+        print(
+            f"<< STARTING FILE'S EXISTENCE EVALUATION FROM PATH: {file_path} >>")
         print(f"<< RESULT: {path.exists()} >>")
         if not path.exists():
             raise FileNotFoundError(
@@ -68,5 +70,5 @@ class DocumentLoader:
 
     def _load_txt(self, path: Path) -> str:
         print("<< LOAD ROUTE: .txt >>")
-        # Read the text file using UTF-8 encoding.
-        return path.read_text(encoding="utf-8")
+        # Read UTF-8 text and remove the BOM if present.
+        return path.read_text(encoding="utf-8-sig")

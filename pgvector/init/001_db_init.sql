@@ -27,7 +27,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE IF NOT EXISTS embeddings (
     embedding_id BIGSERIAL PRIMARY KEY,
     chunk_id BIGINT NOT NULL REFERENCES chunks (chunk_id) ON DELETE CASCADE,
-    embedding VECTOR(384) NOT NULL,
+    embedding VECTOR(1024) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (chunk_id)
 );

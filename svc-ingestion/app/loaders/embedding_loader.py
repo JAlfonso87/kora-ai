@@ -44,7 +44,9 @@ class EMBLoader():
             )
             VALUES (%s, %s)
             ON CONFLICT (chunk_id)
-            DO NOTHING;
+            DO UPDATE SET
+                embedding = EXCLUDED.embedding,
+                created_at = NOW();
         """
 
         processed = 0

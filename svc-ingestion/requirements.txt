@@ -40,16 +40,13 @@ rich==15.0.0
 safetensors==0.8.0
 scikit-learn==1.9.1
 scipy==1.18.1
-sentence-transformers==6.1.0
 setuptools==84.0.0
 shellingham==1.5.4
 starlette==1.7.0
 sympy==1.14.0
 threadpoolctl==3.7.0
 tokenizers==0.23.3
-torch==2.14.1
 tqdm==4.70.1
-transformers==5.19.0
 typer==0.27.3
 typing-inspection==0.4.4
 typing_extensions==4.16.0
@@ -59,3 +56,4 @@ websockets==16.1.1
 psycopg[binary,pool]
 pgvector
 python-multipart
+voyageai==0.6.0
